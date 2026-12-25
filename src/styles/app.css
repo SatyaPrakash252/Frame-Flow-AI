@@ -359,7 +359,7 @@ textarea {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-1);
-  padding: 10px 12px;
+  padding: 9px 12px;
   font-size: 0.875rem;
   font-weight: 600;
   cursor: pointer;
@@ -370,15 +370,21 @@ textarea {
   display: none;
 }
 
-.disclosure-summary::before {
+.disclosure-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.disclosure-title::before {
   content: '+';
   display: inline-block;
-  width: 14px;
+  width: 12px;
   font-family: var(--font-mono);
   color: var(--ink-muted);
 }
 
-.slate-disclosure[open] > .disclosure-summary::before {
+.slate-disclosure[open] .disclosure-title::before {
   content: '-';
 }
 
@@ -478,28 +484,50 @@ textarea {
 
 @media (max-width: 959px) {
   .topbar {
-    padding: 12px var(--space-2);
-    gap: var(--space-1);
+    padding: 10px var(--space-2);
+    gap: 6px;
   }
 
   .slate-panel {
-    padding: var(--space-2);
+    padding: 12px var(--space-2);
+  }
+
+  .panel-heading {
+    margin-bottom: 10px;
+    padding-bottom: 6px;
   }
 
   .slate-form {
-    gap: 12px;
+    gap: 10px;
   }
 
   .textarea-control {
-    min-height: 76px;
+    min-height: 64px;
+    padding: 8px 10px;
+  }
+
+  .input-control,
+  .select-control {
+    padding: 8px 10px;
+  }
+
+  .privacy-notice {
+    padding: 6px 10px;
+    font-size: 0.75rem;
+    line-height: 1.4;
+  }
+
+  .disclosure-summary {
+    padding: 7px 10px;
+    font-size: 0.8125rem;
   }
 
   .slate-actions {
     position: sticky;
     bottom: 0;
     z-index: 10;
-    margin: 4px calc(var(--space-2) * -1) calc(var(--space-2) * -1);
-    padding: 10px var(--space-2);
+    margin: 2px calc(var(--space-2) * -1) -12px;
+    padding: 8px var(--space-2);
     background: var(--paper);
     border-top: 1px solid var(--rule);
   }

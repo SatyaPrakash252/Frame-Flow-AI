@@ -175,6 +175,233 @@ test('core path: generate, choose title, copy, reopen from history, and verify k
   await guards.assertClean();
 });
 
+test('Phase 2 workflow: grounding, cover art resize, dual language, regenerate, refine, undo, previews, footer, history tools, and exports', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const guards = attachPageGuards(page);
+
+  const requests: Array<{
+    mode?: string;
+    section?: string;
+    refineInstruction?: string;
+    secondLanguage?: string;
+    groundingText?: string;
+    coverArt?: { mimeType: string; data: string };
+  }> = [];
+
+  await page.route('**/api/generate', async (route) => {
+    const body = route.request().postDataJSON() as (typeof requests)[number];
+    requests.push(body);
+
+    if (body.mode === 'regenerate_section' && body.section === 'hashtags') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          model: 'gemini-3.5-flash-lite',
+          primary: {
+            ...MOCK_RESPONSE.primary,
+            hashtags: [
+              '#FreshCut',
+              '#StudioTake',
+              '#LateNightTape',
+              '#IndieFilm',
+              '#SynthScore',
+              '#Monsoon',
+              '#OriginalAudio',
+              '#AIFilm',
+              '#SoundLab',
+              '#NewRelease',
+            ],
+          },
+          secondary: {
+            language: 'Hindi',
+            package: {
+              ...MOCK_RESPONSE.primary,
+              titles: MOCK_RESPONSE.primary.titles.map((t, i) => ({
+                ...t,
+                text: `हिन्दी शीर्षक ${i + 1}`,
+              })),
+            },
+          },
+        }),
+      });
+      return;
+    }
+
+    if (body.mode === 'refine') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          model: 'gemini-3.5-flash-lite',
+          primary: {
+            ...MOCK_RESPONSE.primary,
+            thumbnail: {
+              concept: 'Dark cassette player glowing in mist.',
+              overlayText: 'AFTER MIDNIGHT',
+            },
+          },
+          secondary: {
+            language: 'Hindi',
+            package: {
+              ...MOCK_RESPONSE.primary,
+              titles: MOCK_RESPONSE.primary.titles.map((t, i) => ({
+                ...t,
+                text: `हिन्दी शीर्षक ${i + 1}`,
+              })),
+            },
+          },
+        }),
+      });
+      return;
+    }
+
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        model: 'gemini-3.5-flash-lite',
+        primary: {
+          ...MOCK_RESPONSE.primary,
+          titles: [
+            { hook: 'Curiosity', text: 'WATCH THIS RAIN TRACK NOW' },
+            ...MOCK_RESPONSE.primary.titles.slice(1),
+          ],
+        },
+        secondary: {
+          language: 'Hindi',
+          package: {
+            ...MOCK_RESPONSE.primary,
+            titles: MOCK_RESPONSE.primary.titles.map((t, i) => ({
+              ...t,
+              text: `हिन्दी शीर्षक ${i + 1}`,
+            })),
+          },
+        },
+      }),
+    });
+  });
+
+  await page.goto('/');
+  await page.fill('#topic', 'Monsoon reel tape ballad with choir');
+  await page.selectOption('#second-language', 'Hindi');
+
+  // Open grounding and test 4001-char validation, then valid lyrics + oversized cover art resize
+  await page.click('#grounding-disclosure summary');
+  await page.fill('#grounding-text', 'a'.repeat(4001));
+  await page.click('#generate-btn');
+  await expect(page.locator('#error-code')).toHaveText('BAD_INPUT');
+  expect(requests).toHaveLength(0);
+
+  await page.fill('#grounding-text', 'Verse 1: Rain beats on the studio roof.');
+
+  // Generate an authentic 1400x900 PNG buffer in-page and feed via DataTransfer / setInputFiles
+  const largePngBase64 = await page.evaluate(() => {
+    const c = document.createElement('canvas');
+    c.width = 1400;
+    c.height = 900;
+    const ctx = c.getContext('2d')!;
+    ctx.fillStyle = '#2233CC';
+    ctx.fillRect(0, 0, 1400, 900);
+    return c.toDataURL('image/png').split(',')[1];
+  });
+  await page.setInputFiles('#cover-art-input', {
+    name: 'cover.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(largePngBase64, 'base64'),
+  });
+  await expect(page.locator('#cover-art-meta')).toContainText('1024x658');
+
+  // Configure Studio Footer and verify live byte/hashtag counters update
+  await page.click('#footer-disclosure summary');
+  await page.fill('#footer-credits', 'Music: FrameFlow Studio');
+  await page.fill('#footer-links', 'https://example.com #StudioCut');
+
+  await page.click('#generate-btn');
+  await expect(page.locator('#sheet-results')).toBeVisible();
+  expect(requests[0].groundingText).toBe('Verse 1: Rain beats on the studio roof.');
+  expect(requests[0].secondLanguage).toBe('Hindi');
+  expect(requests[0].coverArt?.data.length).toBeGreaterThan(100);
+
+  // Side-by-side second language visible
+  await expect(page.locator('#column-secondary')).toBeVisible();
+  await expect(page.locator('#sec-takes-list .take-text').first()).toHaveText('हिन्दी शीर्षक 1');
+
+  // Deterministic title check flags shouting caps on first title
+  await expect(page.locator('#takes-list .title-check-line').first()).toContainText('Shouting caps');
+
+  // Studio footer appended + byte & hashtag counts updated
+  await expect(page.locator('#description-footer-preview')).toContainText('Music: FrameFlow Studio');
+  await expect(page.locator('#hashtags-limit-meta')).toContainText('11 / 60');
+
+  // Toggle search preview Desktop <-> Mobile
+  await page.click('#preview-mobile-btn');
+  await expect(page.locator('#search-preview-box')).toHaveClass(/is-mobile/);
+
+  // Regenerate single section (hashtags) without touching titles or description
+  const initialDesc = await page.locator('#description-body').textContent();
+  await page.click('#column-primary [data-section-regen="hashtags"]');
+  await expect(page.locator('#hashtags-list .token-chip').first()).toHaveText('#FreshCut');
+  await expect(page.locator('#description-body')).toHaveText(initialDesc ?? '');
+
+  // Refine whole package -> then Undo back to previous version
+  await page.fill('#refine-input', 'more mysterious');
+  await page.click('#refine-submit-btn');
+  await expect(page.locator('#thumbnail-overlay')).toHaveText('AFTER MIDNIGHT');
+  await page.click('#undo-btn');
+  await expect(page.locator('#thumbnail-overlay')).toHaveText('RAIN ON TAPE');
+  await expect(page.locator('#hashtags-list .token-chip').first()).toHaveText('#FreshCut');
+
+  // Export .txt and .md downloads
+  const [txtDownload] = await Promise.all([
+    page.waitForEvent('download'),
+    page.click('#export-txt-btn'),
+  ]);
+  expect(txtDownload.suggestedFilename()).toMatch(/\.txt$/);
+
+  const [mdDownload] = await Promise.all([
+    page.waitForEvent('download'),
+    page.click('#export-md-btn'),
+  ]);
+  expect(mdDownload.suggestedFilename()).toMatch(/\.md$/);
+
+  // History search, export, delete, invalid import, valid import, clear all
+  await page.click('#history-toggle-btn');
+  await page.fill('#history-search', 'Monsoon reel');
+  expect(await page.locator('#history-list .history-entry').count()).toBeGreaterThanOrEqual(1);
+
+  const [jsonDownload] = await Promise.all([
+    page.waitForEvent('download'),
+    page.click('#history-export-btn'),
+  ]);
+  const exportedPath = await jsonDownload.path();
+  const exportedJson = fs.readFileSync(exportedPath!, 'utf-8');
+
+  await page.setInputFiles('#history-import-input', {
+    name: 'bad.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from('{"version": 99}'),
+  });
+  await expect(page.locator('#history-import-error')).toBeVisible();
+
+  await page.click('#history-clear-btn');
+  await page.click('#history-clear-btn'); // Confirm clear
+  await expect(page.locator('#history-list .history-entry')).toHaveCount(0);
+
+  await page.setInputFiles('#history-import-input', {
+    name: 'good.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(exportedJson, 'utf-8'),
+  });
+  expect(await page.locator('#history-list .history-entry').count()).toBeGreaterThanOrEqual(1);
+
+  await page.click('#history-close-btn');
+  await guards.assertClean();
+});
+
 test('adversarial inputs: empty, 501 chars, emoji, Odia, XSS script tag, prompt injection, 5 fast clicks, network off', async ({
   page,
   context,
@@ -275,16 +502,28 @@ test('responsive screenshots & overflow audit at 320, 768, 1440 in light and dar
   const guards = attachPageGuards(page);
 
   await page.route('**/api/generate', async (route) => {
+    const body = route.request().postDataJSON() as { secondLanguage?: string };
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(MOCK_RESPONSE),
+      body: JSON.stringify({
+        ...MOCK_RESPONSE,
+        ...(body.secondLanguage
+          ? {
+              secondary: {
+                language: body.secondLanguage,
+                package: MOCK_RESPONSE.primary,
+              },
+            }
+          : {}),
+      }),
     });
   });
 
   await page.goto('/');
   await page.fill('#topic', 'ଓଡ଼ିଆ monsoon short film trailer 🎬 about last evening train');
   await page.selectOption('#language', 'Odia');
+  await page.selectOption('#second-language', 'English');
   await page.click('#generate-btn');
   await expect(page.locator('#sheet-results')).toBeVisible();
   await expect(page.locator('#takes-list .take-select').first().locator('.pencil-ring')).toHaveCSS(
