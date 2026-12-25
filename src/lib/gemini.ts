@@ -145,14 +145,22 @@ function buildSectionPrompt(
   basePkg: PackageContent,
   refineInstruction?: string
 ): string {
+  const fullSummary = JSON.parse(buildPackageSummaryForContext(basePkg)) as Record<string, unknown>;
+  const previousSectionValue = fullSummary[section];
+  delete fullSummary[section];
+
   const lines = [
     ...buildContextLines(input, language),
-    `<untrusted_current_package>${sanitizePromptText(buildPackageSummaryForContext(basePkg))}</untrusted_current_package>`,
-    `Regenerate ONLY the "${section}" field in ${language} so it complements the existing package.`,
+    `<untrusted_current_package>${sanitizePromptText(JSON.stringify(fullSummary))}</untrusted_current_package>`,
+    `<previous_section_to_replace>${sanitizePromptText(JSON.stringify(previousSectionValue))}</previous_section_to_replace>`,
   ];
   if (refineInstruction?.trim()) {
     lines.push(
-      `Apply this refinement instruction:\n<untrusted_refine_instruction>${sanitizePromptText(refineInstruction)}</untrusted_refine_instruction>`
+      `Update ONLY the "${section}" field in ${language} so it complements the package and applies:\n<untrusted_refine_instruction>${sanitizePromptText(refineInstruction)}</untrusted_refine_instruction>`
+    );
+  } else {
+    lines.push(
+      `Regenerate ONLY the "${section}" field in ${language} with a genuinely fresh, distinctly different angle. Do not repeat the exact phrases or items in <previous_section_to_replace>.`
     );
   }
   return lines.join('\n');
@@ -260,6 +268,32 @@ function parseJsonWithSchema<T>(
   return validated.success ? validated.data : null;
 }
 
+function isTransientUpstreamError(err: unknown): boolean {
+  if (err instanceof ApiError) {
+    return err.status >= 500 && err.status < 600;
+  }
+  if (err && typeof err === 'object' && 'status' in err) {
+    const status = Number((err as { status: unknown }).status);
+    return status >= 500 && status < 600;
+  }
+  return false;
+}
+
+function sleepWithAbort(ms: number, signal: AbortSignal): Promise<void> {
+  if (signal.aborted) return Promise.resolve();
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
 async function runStructuredWithRetry<T>(params: {
   client: GenerateModelClient;
   model: string;
@@ -271,7 +305,7 @@ async function runStructuredWithRetry<T>(params: {
 }): Promise<T> {
   const responseJsonSchema = z.toJSONSchema(params.schema);
 
-  const runAttempt = async (promptText: string): Promise<T | null> => {
+  const runAttempt = async (promptText: string, allowTransientRetry = true): Promise<T | null> => {
     if (params.deadlineController.signal.aborted) {
       throw new AppError(
         'TIMEOUT',
@@ -296,6 +330,10 @@ async function runStructuredWithRetry<T>(params: {
       });
       return parseJsonWithSchema(response, params.schema);
     } catch (err) {
+      if (allowTransientRetry && isTransientUpstreamError(err) && !params.deadlineController.signal.aborted) {
+        await sleepWithAbort(350, params.deadlineController.signal);
+        return runAttempt(promptText, false);
+      }
       mapUpstreamError(err, params.deadlineController);
     }
   };
@@ -484,12 +522,10 @@ export async function generatePackage(
       };
     }
 
-    // Mode 3: Full generation (primary + optional parallel second language)
+    // Mode 3: Full generation (primary + optional sequential second language within 45s budget)
     if (req.secondLanguage) {
-      const [primary, secondaryPkg] = await Promise.all([
-        generateFullForLanguage(req.language),
-        generateFullForLanguage(req.secondLanguage),
-      ]);
+      const primary = await generateFullForLanguage(req.language);
+      const secondaryPkg = await generateFullForLanguage(req.secondLanguage);
       return {
         primary,
         secondary: {

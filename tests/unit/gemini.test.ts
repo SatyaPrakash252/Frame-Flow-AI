@@ -248,7 +248,7 @@ describe('generatePackage', () => {
     expect(contents[1].text).toContain('<untrusted_grounding>');
   });
 
-  it('generates primary and secondLanguage in parallel when secondLanguage is set', async () => {
+  it('generates primary and secondLanguage when secondLanguage is set', async () => {
     const generateContent = vi
       .fn()
       .mockResolvedValueOnce(makeResponse(makeValidJsonPayload()))
@@ -313,5 +313,20 @@ describe('generatePackage', () => {
     expect(res.primary.tags).toEqual(basePkg.tags);
     expect(res.primary.thumbnail.overlayText).toBe('LAST REEL');
     expect(generateContent.mock.calls[0][0].contents).toContain('more mysterious');
+  });
+
+  it('retries once on transient 503 ApiError and succeeds', async () => {
+    const generateContent = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError({ status: 503, message: 'Service overloaded' }))
+      .mockResolvedValueOnce(makeResponse(makeValidJsonPayload()));
+
+    const res = await generatePackage(BASE_INPUT, {
+      env: { GEMINI_API_KEY: FAKE_GEMINI_KEY },
+      client: { generateContent },
+    });
+
+    expect(generateContent).toHaveBeenCalledTimes(2);
+    expect(res.primary.titles).toHaveLength(5);
   });
 });
