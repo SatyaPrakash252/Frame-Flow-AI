@@ -12,8 +12,10 @@ import ContactSheet from '../components/ContactSheet.astro';
 import HistoryDrawer from '../components/HistoryDrawer.astro';
 import SlateForm from '../components/SlateForm.astro';
 import { isStudioKeyConfigured } from '../lib/auth';
+import { isYouTubeConfigured } from '../lib/youtube';
 
 const studioKeyRequired = isStudioKeyConfigured();
+const youtubeConfigured = isYouTubeConfigured();
 ---
 
 <!doctype html>
@@ -51,7 +53,7 @@ const studioKeyRequired = isStudioKeyConfigured();
 
     <main class="cutting-room">
       <SlateForm studioKeyRequired={studioKeyRequired} />
-      <ContactSheet />
+      <ContactSheet youtubeConfigured={youtubeConfigured} />
     </main>
 
     <HistoryDrawer />

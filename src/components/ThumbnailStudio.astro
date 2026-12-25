@@ -1,0 +1,229 @@
+---
+import {
+  DEFAULT_OUTLINE_WIDTH,
+  DEFAULT_OVERLAY_FONT_SIZE,
+  MAX_OUTLINE_WIDTH,
+  MAX_OVERLAY_FONT_SIZE,
+  MIN_OVERLAY_FONT_SIZE,
+} from '../lib/thumbnail-studio';
+
+const POSITIONS = [
+  { value: 'top-left', short: 'TL', label: 'Top left' },
+  { value: 'top-center', short: 'TC', label: 'Top center' },
+  { value: 'top-right', short: 'TR', label: 'Top right' },
+  { value: 'middle-left', short: 'ML', label: 'Middle left' },
+  { value: 'center', short: 'C', label: 'Center' },
+  { value: 'middle-right', short: 'MR', label: 'Middle right' },
+  { value: 'bottom-left', short: 'BL', label: 'Bottom left' },
+  { value: 'bottom-center', short: 'BC', label: 'Bottom center' },
+  { value: 'bottom-right', short: 'BR', label: 'Bottom right' },
+] as const;
+
+const TEXT_SWATCHES = [
+  { color: '#f4f5f2', label: 'Paper', swatchClass: 'swatch-paper' },
+  { color: '#f2c200', label: 'Pencil', swatchClass: 'swatch-pencil' },
+  { color: '#17191c', label: 'Ink', swatchClass: 'swatch-ink' },
+  { color: '#d93838', label: 'Red', swatchClass: 'swatch-red' },
+  { color: '#2233cc', label: 'Cobalt', swatchClass: 'swatch-cobalt' },
+] as const;
+
+const OUTLINE_SWATCHES = [
+  { color: '#17191c', label: 'Ink', swatchClass: 'swatch-ink' },
+  { color: '#f4f5f2', label: 'Paper', swatchClass: 'swatch-paper' },
+  { color: '#f2c200', label: 'Pencil', swatchClass: 'swatch-pencil' },
+] as const;
+---
+
+<section class="studio-bench" id="thumbnail-studio-panel" aria-labelledby="studio-bench-heading">
+  <div class="section-bar">
+    <div class="section-title-group">
+      <h3 id="studio-bench-heading" class="section-title">Thumbnail studio</h3>
+      <span class="section-meta">Browser-only · Exports 1280×720 JPG under 2 MB</span>
+    </div>
+    <div class="section-controls">
+      <button id="thumb-use-overlay-btn" type="button" class="btn-quiet btn-small" disabled>
+        Pull overlay
+      </button>
+      <button id="thumb-use-cover-btn" type="button" class="btn-quiet btn-small" hidden>
+        Use cover art
+      </button>
+      <button id="thumb-clear-img-btn" type="button" class="btn-quiet btn-small" hidden>
+        Clear image
+      </button>
+    </div>
+  </div>
+
+  <p id="thumb-error" class="warning-banner" role="alert" hidden></p>
+
+  <div class="thumb-studio-grid">
+    <div class="thumb-stage-col">
+      <div class="thumb-canvas-wrap">
+        <canvas
+          id="thumb-main-canvas"
+          class="thumb-main-canvas"
+          width="1280"
+          height="720"
+          aria-label="1280 by 720 thumbnail studio canvas preview"
+        ></canvas>
+        <p id="thumb-empty-note" class="thumb-empty-note">
+          Upload a still (JPEG, PNG, WebP) to compose a 1280×720 thumbnail.
+        </p>
+      </div>
+
+      <div class="thumb-small-row">
+        <div class="thumb-small-frame">
+          <canvas
+            id="thumb-small-canvas"
+            class="thumb-small-canvas"
+            width="336"
+            height="189"
+            aria-label="Small feed thumbnail preview"
+          ></canvas>
+        </div>
+        <div class="thumb-small-meta">
+          <span class="field-label">Small feed check (168 px)</span>
+          <span id="thumb-source-meta" class="section-meta">No image loaded</span>
+          <span id="thumb-export-status" class="section-meta" aria-live="polite">
+            Upload an image to enable download.
+          </span>
+        </div>
+      </div>
+
+      <div class="thumb-export-bar">
+        <button id="thumb-download-btn" type="button" class="btn-action" disabled>
+          Download 1280×720 JPG
+        </button>
+      </div>
+    </div>
+
+    <div class="thumb-controls-col">
+      <div class="field">
+        <label class="field-label" for="thumb-file-input">Upload image</label>
+        <input
+          id="thumb-file-input"
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          class="file-control"
+        />
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="thumb-overlay-input">Overlay text</label>
+        <input
+          id="thumb-overlay-input"
+          type="text"
+          maxlength="80"
+          class="input-control"
+          placeholder="Short phrase (up to 5 words recommended)"
+        />
+      </div>
+
+      <fieldset class="fieldset">
+        <legend class="fieldset-legend">Overlay position</legend>
+        <div class="position-grid" role="radiogroup" aria-label="Overlay text position">
+          {
+            POSITIONS.map((pos) => (
+              <label class="pos-cell" for={`thumb-pos-${pos.value}`}>
+                <input
+                  id={`thumb-pos-${pos.value}`}
+                  type="radio"
+                  name="thumb-position"
+                  value={pos.value}
+                  checked={pos.value === 'bottom-left'}
+                  aria-label={pos.label}
+                />
+                <span>{pos.short}</span>
+              </label>
+            ))
+          }
+        </div>
+      </fieldset>
+
+      <div class="field">
+        <div class="field-row-header">
+          <label class="field-label" for="thumb-size-input">Text size</label>
+          <span id="thumb-size-value" class="counter">{DEFAULT_OVERLAY_FONT_SIZE} px</span>
+        </div>
+        <input
+          id="thumb-size-input"
+          type="range"
+          min={MIN_OVERLAY_FONT_SIZE}
+          max={MAX_OVERLAY_FONT_SIZE}
+          step="2"
+          value={DEFAULT_OVERLAY_FONT_SIZE}
+          class="range-control"
+        />
+      </div>
+
+      <div class="field">
+        <div class="field-row-header">
+          <label class="field-label" for="thumb-color-input">Text colour</label>
+          <span id="thumb-color-value" class="counter">#f4f5f2</span>
+        </div>
+        <div class="swatch-row">
+          {
+            TEXT_SWATCHES.map((sw) => (
+              <button
+                type="button"
+                class={`swatch-btn ${sw.swatchClass}`}
+                data-thumb-text-color={sw.color}
+                aria-label={`Text colour ${sw.label}`}
+                title={sw.label}
+              />
+            ))
+          }
+          <input
+            id="thumb-color-input"
+            type="color"
+            value="#f4f5f2"
+            class="color-control"
+            aria-label="Custom text colour"
+          />
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="field-row-header">
+          <label class="field-label" for="thumb-outline-width">Outline weight</label>
+          <span id="thumb-outline-value" class="counter">{DEFAULT_OUTLINE_WIDTH} px</span>
+        </div>
+        <input
+          id="thumb-outline-width"
+          type="range"
+          min="0"
+          max={MAX_OUTLINE_WIDTH}
+          step="2"
+          value={DEFAULT_OUTLINE_WIDTH}
+          class="range-control"
+        />
+      </div>
+
+      <div class="field">
+        <div class="field-row-header">
+          <label class="field-label" for="thumb-outline-color">Outline colour</label>
+          <span id="thumb-outline-color-value" class="counter">#17191c</span>
+        </div>
+        <div class="swatch-row">
+          {
+            OUTLINE_SWATCHES.map((sw) => (
+              <button
+                type="button"
+                class={`swatch-btn ${sw.swatchClass}`}
+                data-thumb-outline-color={sw.color}
+                aria-label={`Outline colour ${sw.label}`}
+                title={sw.label}
+              />
+            ))
+          }
+          <input
+            id="thumb-outline-color"
+            type="color"
+            value="#17191c"
+            class="color-control"
+            aria-label="Custom outline colour"
+          />
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

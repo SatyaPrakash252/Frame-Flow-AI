@@ -1,0 +1,55 @@
+---
+import { MAX_MARKET_QUERY_LENGTH } from '../lib/schemas';
+---
+
+<section class="market-bench" id="market-panel" aria-labelledby="market-heading">
+  <div class="section-bar">
+    <div class="section-title-group">
+      <h3 id="market-heading" class="section-title">What's already out there</h3>
+      <span class="section-meta">
+        Data from YouTube · Cached 6 hours ·
+        <a href="/privacy-terms" class="inline-link">Privacy &amp; Terms</a>
+      </span>
+    </div>
+  </div>
+
+  <p class="market-quota-note">
+    Runs only when you click Search (shared 100 calls/day quota). Shows up to 10 existing videos with no derived scores.
+  </p>
+
+  <form id="market-form" class="market-search-row" novalidate>
+    <label class="sr-only" for="market-query">Search YouTube query</label>
+    <input
+      id="market-query"
+      type="text"
+      class="input-control"
+      maxlength={MAX_MARKET_QUERY_LENGTH}
+      placeholder="Topic, song keywords, or working title..."
+    />
+    <button id="market-search-btn" type="submit" class="btn-action btn-small">
+      Search YouTube
+    </button>
+  </form>
+
+  <div id="market-error" class="state-frame state-error" role="alert" hidden>
+    <p class="state-frame-title">
+      <span id="market-error-code" class="error-code"></span>
+      <span>YouTube lookup stopped</span>
+    </p>
+    <p id="market-error-message" class="state-frame-body"></p>
+  </div>
+
+  <div id="market-loading" class="state-frame state-loading" aria-live="polite" hidden>
+    <p class="state-frame-title">Searching YouTube</p>
+    <p class="state-frame-body">Fetching up to 10 public videos and view counts...</p>
+  </div>
+
+  <p id="market-empty" class="market-empty">
+    No lookup run yet. Enter keywords above and click Search YouTube.
+  </p>
+
+  <div id="market-results" hidden>
+    <p id="market-status-meta" class="section-meta"></p>
+    <ul id="market-list" class="market-list"></ul>
+  </div>
+</section>

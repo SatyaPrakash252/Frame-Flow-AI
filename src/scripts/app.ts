@@ -49,6 +49,8 @@ import {
   applyThemePreference,
   readThemePreference,
 } from '../lib/theme';
+import { initMarketPanel } from './market-ui';
+import { initThumbnailStudio } from './thumbnail-studio-ui';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -251,6 +253,15 @@ function bindColumnRefs(root: HTMLDivElement, target: TargetColumn, prefix: stri
 
 const primaryRefs = bindColumnRefs(primaryColumnRoot, 'primary', '');
 const secondaryRefs = bindColumnRefs(secondaryColumnRoot, 'secondary', 'sec-');
+const thumbnailStudio = initThumbnailStudio(announce);
+const marketPanel = initMarketPanel({
+  getStudioKey: () => studioKeyInput.value.trim(),
+  onUnauthorized: () => {
+    studioKeyGroup.hidden = false;
+    studioKeyInput.focus();
+  },
+  announce,
+});
 
 // Application state
 let activeResult: GenerateResponse | null = null;
@@ -341,6 +352,7 @@ function clearCoverArt(): void {
   coverArtPreviewWrap.hidden = true;
   coverArtError.hidden = true;
   coverArtError.textContent = '';
+  thumbnailStudio.setAttachedCoverArtAvailable(false, async () => null);
   updateGroundingSummary();
 }
 
@@ -662,6 +674,8 @@ function renderResult(response: GenerateResponse): void {
 
   updateFooterCounters();
   updateActionControls();
+  thumbnailStudio.syncPackageOverlay(response.primary.thumbnail.overlayText);
+  marketPanel.suggestQuery(topicInput.value.trim());
 }
 
 function showError(code: string, message: string): void {
@@ -1156,6 +1170,7 @@ coverArtInput.addEventListener('change', () => {
       coverArtPreviewWrap.hidden = false;
       const kb = Math.max(1, Math.round(resized.byteLength / 1024));
       coverArtMeta.textContent = `${resized.width}x${resized.height} · ${kb} KB`;
+      thumbnailStudio.setAttachedCoverArtAvailable(true, async () => coverArtInput.files?.[0] ?? null);
       updateGroundingSummary();
       announce(`Cover art resized to ${resized.width} by ${resized.height} (${kb} KB).`);
     })

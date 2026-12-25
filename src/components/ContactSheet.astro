@@ -1,4 +1,12 @@
 ---
+import MarketPanel from './MarketPanel.astro';
+import ThumbnailStudio from './ThumbnailStudio.astro';
+
+interface Props {
+  youtubeConfigured: boolean;
+}
+
+const { youtubeConfigured } = Astro.props;
 ---
 
 <section class="sheet-panel" aria-labelledby="sheet-heading">
@@ -209,4 +217,7 @@
       <div id="column-secondary" class="package-column" hidden></div>
     </div>
   </div>
+
+  <ThumbnailStudio />
+  {youtubeConfigured && <MarketPanel />}
 </section>
