@@ -1,0 +1,14 @@
+#!/bin/sh
+# Stops secrets and failing checks from being committed.
+files=$(git diff --cached --name-only --diff-filter=ACMR)
+[ -z "$files" ] && exit 0
+
+if echo "$files" | grep -E '(^|/)\.env($|\.)' | grep -qvE '\.env\.example$'; then
+  echo "BLOCKED: an .env file is staged"; exit 1
+fi
+
+if git diff --cached -U0 | grep -E '^\+' | grep -qE -e 'AIza[0-9A-Za-z_-]{35}|AQ\.[0-9A-Za-z_-]{30,}|discord(app)?\.com/api/webhooks/[0-9]+/[A-Za-z0-9_-]+|gh[pousr]_[A-Za-z0-9]{36}|-----BEGIN [A-Z ]*PRIVATE KEY-----'; then
+  echo "BLOCKED: a staged line looks like a secret"; exit 1
+fi
+
+if [ -f package.json ]; then npm run verify --if-present || exit 1; fi
