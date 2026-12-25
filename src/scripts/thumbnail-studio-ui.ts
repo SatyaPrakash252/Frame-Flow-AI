@@ -19,7 +19,7 @@ interface LoadedStudioImage {
 }
 
 export interface ThumbnailStudioController {
-  syncPackageOverlay: (overlayText: string | null) => void;
+  syncPackageOverlay: (overlayText: string | null, forceReplace?: boolean) => void;
   setAttachedCoverArtAvailable: (available: boolean, loadCoverArt: () => Promise<File | null>) => void;
 }
 
@@ -39,6 +39,10 @@ export function initThumbnailStudio(announce: (msg: string) => void): ThumbnailS
   const errorBanner = byId<HTMLParagraphElement>('thumb-error');
 
   const fileInput = byId<HTMLInputElement>('thumb-file-input');
+  const dropzone = byId<HTMLDivElement>('thumb-dropzone');
+  const safeGuideInput = byId<HTMLInputElement>('thumb-safe-guide');
+  const safeOverlay = byId<HTMLDivElement>('thumb-safe-overlay');
+  const invertBtn = byId<HTMLButtonElement>('thumb-invert-btn');
   const useOverlayBtn = byId<HTMLButtonElement>('thumb-use-overlay-btn');
   const useCoverBtn = byId<HTMLButtonElement>('thumb-use-cover-btn');
   const clearImgBtn = byId<HTMLButtonElement>('thumb-clear-img-btn');
@@ -145,6 +149,37 @@ export function initThumbnailStudio(announce: (msg: string) => void): ThumbnailS
     if (!file) return;
     void setLoadedImage(file).catch((err) => {
       showThumbError(err instanceof Error ? err.message : 'Could not load image file.');
+    });
+  });
+
+  safeGuideInput.addEventListener('change', () => {
+    safeOverlay.hidden = !safeGuideInput.checked;
+  });
+
+  invertBtn.addEventListener('click', () => {
+    const prevText = colorInput.value;
+    colorInput.value = outlineColorInput.value;
+    outlineColorInput.value = prevText;
+    redraw();
+    announce('Flipped overlay text and outline colours.');
+  });
+
+  dropzone.addEventListener('dragover', (event) => {
+    event.preventDefault();
+    dropzone.classList.add('is-dragover');
+  });
+
+  dropzone.addEventListener('dragleave', () => {
+    dropzone.classList.remove('is-dragover');
+  });
+
+  dropzone.addEventListener('drop', (event) => {
+    event.preventDefault();
+    dropzone.classList.remove('is-dragover');
+    const file = event.dataTransfer?.files?.[0];
+    if (!file) return;
+    void setLoadedImage(file).catch((err) => {
+      showThumbError(err instanceof Error ? err.message : 'Could not load dropped image file.');
     });
   });
 
@@ -266,9 +301,9 @@ export function initThumbnailStudio(announce: (msg: string) => void): ThumbnailS
   redraw();
 
   return {
-    syncPackageOverlay(overlayText: string | null) {
+    syncPackageOverlay(overlayText: string | null, forceReplace = false) {
       latestGeneratedOverlay = overlayText;
-      if (overlayText && (!overlayTouched || !overlayInput.value.trim())) {
+      if (overlayText && (forceReplace || !overlayTouched || !overlayInput.value.trim())) {
         overlayInput.value = overlayText;
         overlayTouched = false;
       }

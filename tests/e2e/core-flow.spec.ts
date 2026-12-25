@@ -497,8 +497,10 @@ test('adversarial inputs: empty, 501 chars, emoji, Odia, XSS script tag, prompt 
 
 test('Phase 3 workflow: browser thumbnail studio (1280x720 JPG < 2MB), click-only YouTube market lookup + 6h cache, and /privacy-terms', async ({
   page,
+  context,
   request,
 }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   const guards = attachPageGuards(page);
 
   let marketCalls = 0;
@@ -537,6 +539,10 @@ test('Phase 3 workflow: browser thumbnail studio (1280x720 JPG < 2MB), click-onl
 
   await page.goto('/');
 
+  // Interactive starter brief populates the slate cleanly with zero API requests
+  await page.locator('[data-preset-topic]').first().click();
+  await expect(page.locator('#topic')).toHaveValue(/harbour ferry/i);
+
   // Zero automatic market API calls on initial page load or package generation
   expect(marketCalls).toBe(0);
   await page.fill('#topic', 'Midnight harbour ferry ballad after monsoon');
@@ -544,10 +550,31 @@ test('Phase 3 workflow: browser thumbnail studio (1280x720 JPG < 2MB), click-onl
   await expect(page.locator('#sheet-results')).toBeVisible();
   expect(marketCalls).toBe(0);
 
+  // Interactive single-chip copy on hashtags
+  await page.locator('#hashtags-list .token-btn').first().click();
+  await expect(page.locator('#hashtags-list .token-btn').first()).toHaveText('Copied');
+  const copiedTag = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copiedTag).toBe('#MonsoonEchoes');
+
+  // Jump from Contact Sheet Thumbnail frame directly into Thumbnail Studio tab
+  await page.click('#column-primary [data-open-studio]');
+  await expect(page.locator('#panel-studio')).toBeVisible();
+
   // Thumbnail Studio synced overlay text from generated package
   await expect(page.locator('#thumb-overlay-input')).toHaveValue(
     MOCK_RESPONSE.primary.thumbnail.overlayText
   );
+
+  // Safe-zone guide toggle & invert ink controls work cleanly
+  await expect(page.locator('#thumb-safe-overlay')).toBeVisible();
+  await page.click('#thumb-safe-guide');
+  await expect(page.locator('#thumb-safe-overlay')).toBeHidden();
+  await page.click('#thumb-safe-guide');
+  await expect(page.locator('#thumb-safe-overlay')).toBeVisible();
+  await page.click('#thumb-invert-btn');
+  await expect(page.locator('#thumb-color-input')).toHaveValue('#17191c');
+  await page.click('#thumb-invert-btn');
+  await expect(page.locator('#thumb-color-input')).toHaveValue('#f4f5f2');
 
   // Upload image -> adjust overlay text, position, size, colour, outline -> check small preview -> download 1280x720 JPG < 2MB
   const stagePngBase64 = await page.evaluate(() => {
@@ -607,6 +634,12 @@ test('Phase 3 workflow: browser thumbnail studio (1280x720 JPG < 2MB), click-onl
     return dims;
   }, Array.from(jpgBytes));
   expect(exportedDims).toEqual({ width: 1280, height: 720 });
+
+  // Switch to Market Panel tab (keyboard ArrowRight from #tab-studio -> #tab-market)
+  await page.locator('#tab-studio').focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('#panel-market')).toBeVisible();
+  expect(marketCalls).toBe(0);
 
   // Market Panel: empty validation, click search -> 10 results, 6h client cache on repeat click
   await expect(page.locator('#market-panel')).toContainText('Data from YouTube');
@@ -714,7 +747,8 @@ test('responsive screenshots & overflow audit at 320, 768, 1440 in light and dar
     '1'
   );
 
-  // Populate Thumbnail Studio with a film-frame test pattern & load 3 mocked market rows
+  // Populate Thumbnail Studio & Market tab cleanly, then return to Contact sheet for responsive screenshots
+  await page.click('#tab-studio');
   const sampleStill = await page.evaluate(() => {
     const c = document.createElement('canvas');
     c.width = 1280;
@@ -733,8 +767,12 @@ test('responsive screenshots & overflow audit at 320, 768, 1440 in light and dar
     mimeType: 'image/png',
     buffer: Buffer.from(sampleStill, 'base64'),
   });
+
+  await page.click('#tab-market');
   await page.click('#market-search-btn');
   await expect(page.locator('#market-list .market-item')).toHaveCount(3);
+
+  await page.click('#tab-sheet');
   await page.waitForTimeout(240);
 
   const viewports = [
@@ -746,14 +784,18 @@ test('responsive screenshots & overflow audit at 320, 768, 1440 in light and dar
   for (const vp of viewports) {
     await page.setViewportSize({ width: vp.width, height: vp.height });
 
-    // Light mode
+    // Check overflow on Contact sheet, Studio, and Market tabs in light & dark
     if ((await page.locator('html').getAttribute('data-theme')) === 'dark') {
       await page.click('#theme-toggle-btn');
     }
-    const overflowLight = await page.evaluate(
-      () => document.documentElement.scrollWidth > document.documentElement.clientWidth
-    );
-    expect(overflowLight, `No horizontal scroll at ${vp.name} light`).toBe(false);
+    for (const tabId of ['#tab-sheet', '#tab-studio', '#tab-market']) {
+      await page.click(tabId);
+      const overflowLight = await page.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth
+      );
+      expect(overflowLight, `No horizontal scroll at ${vp.name} light (${tabId})`).toBe(false);
+    }
+    await page.click('#tab-sheet');
     await page.screenshot({
       path: path.join(SCREENSHOT_DIR, `${vp.name}-light.png`),
       fullPage: true,
@@ -761,10 +803,14 @@ test('responsive screenshots & overflow audit at 320, 768, 1440 in light and dar
 
     // Dark mode
     await page.click('#theme-toggle-btn');
-    const overflowDark = await page.evaluate(
-      () => document.documentElement.scrollWidth > document.documentElement.clientWidth
-    );
-    expect(overflowDark, `No horizontal scroll at ${vp.name} dark`).toBe(false);
+    for (const tabId of ['#tab-sheet', '#tab-studio', '#tab-market']) {
+      await page.click(tabId);
+      const overflowDark = await page.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth
+      );
+      expect(overflowDark, `No horizontal scroll at ${vp.name} dark (${tabId})`).toBe(false);
+    }
+    await page.click('#tab-sheet');
     await page.screenshot({
       path: path.join(SCREENSHOT_DIR, `${vp.name}-dark.png`),
       fullPage: true,

@@ -37,17 +37,24 @@ const OUTLINE_SWATCHES = [
 <section class="studio-bench" id="thumbnail-studio-panel" aria-labelledby="studio-bench-heading">
   <div class="section-bar">
     <div class="section-title-group">
-      <h3 id="studio-bench-heading" class="section-title">Thumbnail studio</h3>
+      <h2 id="studio-bench-heading" class="panel-heading">Thumbnail studio</h2>
       <span class="section-meta">Browser-only · Exports 1280×720 JPG under 2 MB</span>
     </div>
     <div class="section-controls">
-      <button id="thumb-use-overlay-btn" type="button" class="btn-quiet btn-small" disabled>
+      <label class="checkbox-row safe-guide-toggle" for="thumb-safe-guide">
+        <input id="thumb-safe-guide" type="checkbox" checked />
+        <span>Safe guides</span>
+      </label>
+      <button id="thumb-invert-btn" type="button" class="btn-ghost btn-small">
+        Flip ink
+      </button>
+      <button id="thumb-use-overlay-btn" type="button" class="btn-ghost btn-small" disabled>
         Pull overlay
       </button>
-      <button id="thumb-use-cover-btn" type="button" class="btn-quiet btn-small" hidden>
+      <button id="thumb-use-cover-btn" type="button" class="btn-ghost btn-small" hidden>
         Use cover art
       </button>
-      <button id="thumb-clear-img-btn" type="button" class="btn-quiet btn-small" hidden>
+      <button id="thumb-clear-img-btn" type="button" class="btn-ghost btn-small" hidden>
         Clear image
       </button>
     </div>
@@ -57,7 +64,7 @@ const OUTLINE_SWATCHES = [
 
   <div class="thumb-studio-grid">
     <div class="thumb-stage-col">
-      <div class="thumb-canvas-wrap">
+      <div id="thumb-dropzone" class="thumb-canvas-wrap">
         <canvas
           id="thumb-main-canvas"
           class="thumb-main-canvas"
@@ -65,8 +72,12 @@ const OUTLINE_SWATCHES = [
           height="720"
           aria-label="1280 by 720 thumbnail studio canvas preview"
         ></canvas>
+        <div id="thumb-safe-overlay" class="thumb-safe-overlay" aria-hidden="true">
+          <div class="thumb-safe-box"></div>
+          <span class="thumb-safe-duration">03:42</span>
+        </div>
         <p id="thumb-empty-note" class="thumb-empty-note">
-          Upload a still (JPEG, PNG, WebP) to compose a 1280×720 thumbnail.
+          Drop a still image here or choose JPEG, PNG, or WebP on the right to compose 1280×720.
         </p>
       </div>
 
@@ -92,7 +103,7 @@ const OUTLINE_SWATCHES = [
 
     <div class="thumb-controls-col">
       <div class="field">
-        <label class="field-label" for="thumb-file-input">Upload image</label>
+        <label class="field-label" for="thumb-file-input">Upload still image</label>
         <input
           id="thumb-file-input"
           type="file"

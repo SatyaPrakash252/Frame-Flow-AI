@@ -173,6 +173,7 @@ const undoBtn = byId<HTMLButtonElement>('undo-btn');
 const exportTxtBtn = byId<HTMLButtonElement>('export-txt-btn');
 const exportMdBtn = byId<HTMLButtonElement>('export-md-btn');
 const copyAllBtn = byId<HTMLButtonElement>('copy-all-btn');
+const refineBarWrap = byId<HTMLDivElement>('refine-bar-wrap');
 const refineForm = byId<HTMLFormElement>('refine-form');
 const refineInput = byId<HTMLInputElement>('refine-input');
 const refineTargetSelect = byId<HTMLSelectElement>('refine-target');
@@ -534,9 +535,7 @@ function renderColumn(
     const checkLine = document.createElement('span');
     checkLine.className = check.issues.length > 0 ? 'title-check-line has-issues' : 'title-check-line';
     checkLine.textContent =
-      check.issues.length > 0
-        ? check.issues.join(' · ')
-        : 'Within 70/100 · No < or > · No shouting caps · No repeated words';
+      check.issues.length > 0 ? check.issues.join(' · ') : 'Checks clear';
 
     selectBtn.append(hookSpan, textSpan, charsSpan, checkLine);
 
@@ -593,9 +592,14 @@ function renderColumn(
   setWarningBanner(refs.hashtagsWarning, pkg.warnings?.hashtags);
   refs.hashtagsList.replaceChildren();
   pkg.hashtags.forEach((tag, idx) => {
-    const chip = document.createElement('span');
-    chip.className = idx < 3 ? 'token-chip is-top' : 'token-chip';
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = idx < 3 ? 'token-chip token-btn is-top' : 'token-chip token-btn';
     chip.textContent = tag;
+    chip.setAttribute('aria-label', `Copy hashtag ${tag}`);
+    chip.addEventListener('click', () => {
+      void copyText(chip, tag, tag);
+    });
     refs.hashtagsList.appendChild(chip);
   });
 
@@ -605,9 +609,14 @@ function renderColumn(
   setWarningBanner(refs.tagsWarning, pkg.warnings?.tags);
   refs.tagsList.replaceChildren();
   pkg.tags.forEach((tag) => {
-    const chip = document.createElement('span');
-    chip.className = 'token-chip';
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'token-chip token-btn';
     chip.textContent = tag;
+    chip.setAttribute('aria-label', `Copy tag ${tag}`);
+    chip.addEventListener('click', () => {
+      void copyText(chip, tag, tag);
+    });
     refs.tagsList.appendChild(chip);
   });
   refs.tagsLine.textContent = formatTagsBlock(pkg.tags);
@@ -629,7 +638,7 @@ function updateActionControls(): void {
   exportTxtBtn.hidden = !hasResult;
   exportMdBtn.hidden = !hasResult;
   copyAllBtn.hidden = !hasResult;
-  refineForm.hidden = !hasResult;
+  refineBarWrap.hidden = !hasResult;
   refineTargetSelect.hidden = !activeResult?.secondary;
 
   document
@@ -877,6 +886,7 @@ async function callGenerateApi(
   if (isGenerating) return;
 
   isGenerating = true;
+  switchWorkspaceTab('sheet');
   generateBtn.disabled = true;
   generateBtn.textContent = 'Generating...';
   loadingMessageEl.textContent = loadingText;
@@ -1144,7 +1154,102 @@ function wireColumnActions(refs: ColumnRefs): void {
       );
     });
   });
+
+  refs.root.querySelectorAll<HTMLButtonElement>('[data-open-studio]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const pkg = getTargetPackage(refs.target);
+      if (pkg) {
+        thumbnailStudio.syncPackageOverlay(pkg.thumbnail.overlayText, true);
+      }
+      switchWorkspaceTab('studio', true);
+    });
+  });
 }
+
+const tabButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.workspace-tabs [role="tab"]'));
+const tabPanels: Record<string, HTMLElement | null> = {
+  sheet: document.getElementById('panel-sheet'),
+  studio: document.getElementById('panel-studio'),
+  market: document.getElementById('panel-market'),
+};
+
+function switchWorkspaceTab(target: string, moveFocus = false): void {
+  const targetPanel = tabPanels[target];
+  if (!targetPanel) return;
+
+  tabButtons.forEach((btn) => {
+    const isActive = btn.dataset.tabTarget === target;
+    btn.setAttribute('aria-selected', String(isActive));
+    btn.tabIndex = isActive ? 0 : -1;
+    if (isActive && moveFocus) {
+      btn.focus();
+    }
+  });
+
+  Object.entries(tabPanels).forEach(([key, panel]) => {
+    if (panel) {
+      panel.hidden = key !== target;
+    }
+  });
+}
+
+tabButtons.forEach((btn, idx) => {
+  btn.addEventListener('click', () => {
+    const target = btn.dataset.tabTarget;
+    if (target) switchWorkspaceTab(target);
+  });
+
+  btn.addEventListener('keydown', (event) => {
+    let nextIdx = idx;
+    if (event.key === 'ArrowRight') nextIdx = (idx + 1) % tabButtons.length;
+    else if (event.key === 'ArrowLeft') nextIdx = (idx - 1 + tabButtons.length) % tabButtons.length;
+    else if (event.key === 'Home') nextIdx = 0;
+    else if (event.key === 'End') nextIdx = tabButtons.length - 1;
+    else return;
+
+    event.preventDefault();
+    const target = tabButtons[nextIdx]?.dataset.tabTarget;
+    if (target) switchWorkspaceTab(target, true);
+  });
+});
+
+document.querySelectorAll<HTMLButtonElement>('[data-switch-tab]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const target = btn.dataset.switchTab;
+    if (target) switchWorkspaceTab(target, true);
+  });
+});
+
+document.querySelectorAll<HTMLButtonElement>('[data-preset-topic]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const topic = btn.dataset.presetTopic ?? '';
+    const type = btn.dataset.presetType as ReleaseType | undefined;
+    const lang = btn.dataset.presetLanguage as Language | undefined;
+    const tone = btn.dataset.presetTone as Tone | undefined;
+
+    topicInput.value = topic;
+    updateTopicCounter();
+    if (type && RELEASE_TYPES.includes(type)) setSelectedType(type);
+    if (lang && LANGUAGES.includes(lang)) {
+      languageSelect.value = lang;
+      syncSecondLanguageOptions();
+    }
+    if (tone && TONES.includes(tone)) {
+      toneSelect.value = tone;
+    }
+    topicInput.focus();
+    announce(`Loaded example brief: ${btn.textContent?.trim() ?? 'preset'}.`);
+  });
+});
+
+document.querySelectorAll<HTMLButtonElement>('[data-refine-preset]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const preset = btn.dataset.refinePreset;
+    if (!preset || !activeResult || isGenerating) return;
+    refineInput.value = preset;
+    refineForm.requestSubmit();
+  });
+});
 
 wireColumnActions(primaryRefs);
 wireColumnActions(secondaryRefs);

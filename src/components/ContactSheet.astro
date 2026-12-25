@@ -7,217 +7,351 @@ interface Props {
 }
 
 const { youtubeConfigured } = Astro.props;
+
+const STARTER_BRIEFS = [
+  {
+    label: 'Harbour ferry song',
+    topic: 'Midnight harbour ferry ballad after monsoon, lantern on wet pier',
+    type: 'Song',
+    language: 'English',
+    tone: 'Emotional',
+  },
+  {
+    label: 'Monsoon short film',
+    topic: 'Two strangers wait out a coastal storm at a shuttered tea stall',
+    type: 'Short film',
+    language: 'Hindi',
+    tone: 'Cinematic',
+  },
+  {
+    label: 'Synth thriller trailer',
+    topic: 'Analog tape archive uncovers a missing 1998 radio broadcast',
+    type: 'Trailer',
+    language: 'English',
+    tone: 'Mysterious',
+  },
+] as const;
+
+const REFINE_PRESETS = [
+  'Shorter and punchier',
+  'More mysterious',
+  'Stronger curiosity hooks',
+  'Calm editorial tone',
+] as const;
 ---
 
 <section class="sheet-panel" aria-labelledby="sheet-heading">
-  <div class="sheet-header">
-    <div class="sheet-header-left">
-      <h2 id="sheet-heading" class="panel-heading">Contact sheet</h2>
-      <span id="result-model" class="model-meta" hidden></span>
+  <div class="workbench-bar">
+    <div class="workspace-tabs" role="tablist" aria-label="Studio workspace">
+      <button
+        id="tab-sheet"
+        type="button"
+        role="tab"
+        class="tab-btn"
+        aria-selected="true"
+        aria-controls="panel-sheet"
+        data-tab-target="sheet"
+      >
+        Contact sheet
+      </button>
+      <button
+        id="tab-studio"
+        type="button"
+        role="tab"
+        class="tab-btn"
+        aria-selected="false"
+        aria-controls="panel-studio"
+        data-tab-target="studio"
+        tabindex="-1"
+      >
+        Thumbnail studio
+      </button>
+      {
+        youtubeConfigured && (
+          <button
+            id="tab-market"
+            type="button"
+            role="tab"
+            class="tab-btn"
+            aria-selected="false"
+            aria-controls="panel-market"
+            data-tab-target="market"
+            tabindex="-1"
+          >
+            What's already out there
+          </button>
+        )
+      }
     </div>
-    <div class="sheet-header-actions">
-      <button id="undo-btn" type="button" class="btn-quiet" disabled>Undo</button>
-      <button id="export-txt-btn" type="button" class="btn-quiet" hidden>Export .txt</button>
-      <button id="export-md-btn" type="button" class="btn-quiet" hidden>Export .md</button>
-      <button id="copy-all-btn" type="button" class="btn-copy" hidden>Copy all</button>
-    </div>
+    <span id="result-model" class="model-meta" hidden></span>
   </div>
 
   <div id="live-status" class="sr-only" aria-live="polite" aria-atomic="true"></div>
 
-  <form id="refine-form" class="refine-bar" hidden>
-    <label class="sr-only" for="refine-input">Refine whole package</label>
-    <input
-      id="refine-input"
-      type="text"
-      class="input-control"
-      maxlength="160"
-      placeholder="Refine package (e.g. shorter, more mysterious, highlight chorus)..."
-    />
-    <select id="refine-target" class="select-control refine-target-select" aria-label="Language to refine" hidden>
-      <option value="primary">Primary language</option>
-      <option value="secondary">Second language</option>
-    </select>
-    <button id="refine-submit-btn" type="submit" class="btn-copy">Refine</button>
-  </form>
-
-  <div id="sheet-error" class="state-frame state-error" role="alert" hidden>
-    <p class="state-frame-title">
-      <span id="error-code" class="error-code"></span>
-      <span id="error-heading">Request stopped</span>
-    </p>
-    <p id="error-message" class="state-frame-body"></p>
-  </div>
-
-  <div id="sheet-loading" class="state-frame state-loading" aria-live="polite" hidden>
-    <p class="state-frame-title">Cutting takes</p>
-    <p id="loading-message" class="state-frame-body">
-      Drafting 5 title hooks, description, hashtags, search tags, and thumbnail framing.
-    </p>
-    <div class="loading-bar" aria-hidden="true">
-      <div class="loading-bar-fill"></div>
+  <div id="panel-sheet" class="tab-panel" role="tabpanel" aria-labelledby="tab-sheet">
+    <div class="sheet-header">
+      <div class="sheet-header-left">
+        <h2 id="sheet-heading" class="panel-heading">Contact sheet</h2>
+      </div>
+      <div class="sheet-header-actions">
+        <button id="undo-btn" type="button" class="btn-ghost btn-small" disabled>Undo</button>
+        <button id="export-txt-btn" type="button" class="btn-ghost btn-small" hidden>Export .txt</button>
+        <button id="export-md-btn" type="button" class="btn-ghost btn-small" hidden>Export .md</button>
+        <button id="copy-all-btn" type="button" class="btn-copy" hidden>Copy all</button>
+      </div>
     </div>
-  </div>
 
-  <div id="sheet-empty" class="state-frame">
-    <p class="state-frame-title">Ready for a slate</p>
-    <p class="state-frame-body">
-      Fill the slate on the left and press Generate package to draft 5 title takes, an 80-150 word description, 10-12 hashtags, search tags within 500 characters, and thumbnail overlay copy.
-    </p>
-  </div>
+    <div id="refine-bar-wrap" hidden>
+      <form id="refine-form" class="refine-bar">
+        <label class="sr-only" for="refine-input">Refine whole package</label>
+        <input
+          id="refine-input"
+          type="text"
+          class="input-control"
+          maxlength="160"
+          placeholder="Refine package (e.g. shorter, more mysterious, highlight chorus)..."
+        />
+        <select id="refine-target" class="select-control refine-target-select" aria-label="Language to refine" hidden>
+          <option value="primary">Primary language</option>
+          <option value="secondary">Second language</option>
+        </select>
+        <button id="refine-submit-btn" type="submit" class="btn-copy">Refine</button>
+      </form>
+      <div class="preset-strip" aria-label="Quick refinement presets">
+        {
+          REFINE_PRESETS.map((preset) => (
+            <button type="button" class="chip-action" data-refine-preset={preset}>
+              {preset}
+            </button>
+          ))
+        }
+      </div>
+    </div>
 
-  <div id="sheet-results" class="sheet-results" hidden>
-    <div id="sheet-columns" class="sheet-columns">
-      <div id="column-primary" class="package-column">
-        <div id="primary-col-header" class="column-banner" hidden>
-          <span id="primary-col-lang" class="column-lang"></span>
-          <button id="primary-col-copy-btn" type="button" class="btn-copy">Copy language</button>
+    <div id="sheet-error" class="state-frame state-error" role="alert" hidden>
+      <p class="state-frame-title">
+        <span id="error-code" class="error-code"></span>
+        <span id="error-heading">Request stopped</span>
+      </p>
+      <p id="error-message" class="state-frame-body"></p>
+    </div>
+
+    <div id="sheet-loading" class="state-frame state-loading" aria-live="polite" hidden>
+      <p class="state-frame-title">Cutting takes</p>
+      <p id="loading-message" class="state-frame-body">
+        Drafting 5 title hooks, description, hashtags, search tags, and thumbnail framing.
+      </p>
+      <div class="loading-bar" aria-hidden="true">
+        <div class="loading-bar-fill"></div>
+      </div>
+    </div>
+
+    <div id="sheet-empty" class="state-frame state-empty">
+      <p class="state-frame-title">Ready for a slate</p>
+      <p class="state-frame-body">
+        Enter a topic on the left and press <strong>Generate package</strong> for 5 title takes, an 80-150 word description, 10-12 hashtags, search tags within 500 characters, and thumbnail copy.
+      </p>
+
+      <div class="empty-presets">
+        <span class="field-label">Load an example brief</span>
+        <div class="preset-strip">
+          {
+            STARTER_BRIEFS.map((preset) => (
+              <button
+                type="button"
+                class="chip-action"
+                data-preset-topic={preset.topic}
+                data-preset-type={preset.type}
+                data-preset-language={preset.language}
+                data-preset-tone={preset.tone}
+              >
+                {preset.label}
+              </button>
+            ))
+          }
         </div>
-
-        <article class="sheet-section" aria-labelledby="titles-heading">
-          <div class="section-bar">
-            <div class="section-title-group">
-              <h3 id="titles-heading" class="section-title">Title takes</h3>
-              <span id="titles-meta" class="section-meta"></span>
-            </div>
-            <div class="section-controls">
-              <button type="button" class="btn-quiet btn-small" data-section-regen="titles" data-target="primary">Regenerate</button>
-              <button type="button" class="btn-quiet btn-small" data-section-refine-toggle="titles" data-target="primary" aria-expanded="false">Refine</button>
-              <button id="copy-chosen-title-btn" type="button" class="btn-copy">Copy chosen</button>
-            </div>
-          </div>
-          <form class="section-refine-row" data-section-refine-form="titles" data-target="primary" hidden>
-            <input type="text" class="input-control" maxlength="160" placeholder="Refine titles (e.g. shorter, punchier)..." aria-label="Refine titles instruction" />
-            <button type="submit" class="btn-copy btn-small">Apply</button>
-          </form>
-          <p id="titles-warning" class="warning-banner" hidden></p>
-          <ul id="takes-list" class="takes-list" role="radiogroup" aria-label="Title takes"></ul>
-        </article>
-
-        <article class="sheet-section" aria-labelledby="description-heading">
-          <div class="section-bar">
-            <div class="section-title-group">
-              <h3 id="description-heading" class="section-title">Description</h3>
-              <span id="description-meta" class="section-meta"></span>
-              <span id="description-bytes-meta" class="section-meta"></span>
-            </div>
-            <div class="section-controls">
-              <button type="button" class="btn-quiet btn-small" data-section-regen="description" data-target="primary">Regenerate</button>
-              <button type="button" class="btn-quiet btn-small" data-section-refine-toggle="description" data-target="primary" aria-expanded="false">Refine</button>
-              <button id="copy-description-btn" type="button" class="btn-copy">Copy</button>
-            </div>
-          </div>
-          <form class="section-refine-row" data-section-refine-form="description" data-target="primary" hidden>
-            <input type="text" class="input-control" maxlength="160" placeholder="Refine description (e.g. more poetic)..." aria-label="Refine description instruction" />
-            <button type="submit" class="btn-copy btn-small">Apply</button>
-          </form>
-          <p id="description-warning" class="warning-banner" hidden></p>
-          <p id="description-body" class="description-body"></p>
-          <p id="description-footer-preview" class="description-footer-preview" hidden></p>
-        </article>
-
-        <div class="tags-grid">
-          <article class="sheet-section" aria-labelledby="hashtags-heading">
-            <div class="section-bar">
-              <div class="section-title-group">
-                <h3 id="hashtags-heading" class="section-title">Hashtags</h3>
-                <span id="hashtags-meta" class="section-meta"></span>
-                <span id="hashtags-limit-meta" class="section-meta"></span>
-              </div>
-              <div class="section-controls">
-                <button type="button" class="btn-quiet btn-small" data-section-regen="hashtags" data-target="primary">Regenerate</button>
-                <button type="button" class="btn-quiet btn-small" data-section-refine-toggle="hashtags" data-target="primary" aria-expanded="false">Refine</button>
-                <button id="copy-hashtags-btn" type="button" class="btn-copy">Copy</button>
-              </div>
-            </div>
-            <form class="section-refine-row" data-section-refine-form="hashtags" data-target="primary" hidden>
-              <input type="text" class="input-control" maxlength="160" placeholder="Refine hashtags..." aria-label="Refine hashtags instruction" />
-              <button type="submit" class="btn-copy btn-small">Apply</button>
-            </form>
-            <p id="hashtags-warning" class="warning-banner" hidden></p>
-            <div id="hashtags-list" class="token-list"></div>
-          </article>
-
-          <article class="sheet-section" aria-labelledby="tags-heading">
-            <div class="section-bar">
-              <div class="section-title-group">
-                <h3 id="tags-heading" class="section-title">Search tags</h3>
-                <span id="tags-meta" class="section-meta"></span>
-              </div>
-              <div class="section-controls">
-                <button type="button" class="btn-quiet btn-small" data-section-regen="tags" data-target="primary">Regenerate</button>
-                <button type="button" class="btn-quiet btn-small" data-section-refine-toggle="tags" data-target="primary" aria-expanded="false">Refine</button>
-                <button id="copy-tags-btn" type="button" class="btn-copy">Copy</button>
-              </div>
-            </div>
-            <form class="section-refine-row" data-section-refine-form="tags" data-target="primary" hidden>
-              <input type="text" class="input-control" maxlength="160" placeholder="Refine search tags..." aria-label="Refine search tags instruction" />
-              <button type="submit" class="btn-copy btn-small">Apply</button>
-            </form>
-            <p id="tags-warning" class="warning-banner" hidden></p>
-            <div id="tags-list" class="token-list"></div>
-            <p id="tags-line" class="tags-line"></p>
-          </article>
-        </div>
-
-        <article class="sheet-section" aria-labelledby="thumbnail-heading">
-          <div class="section-bar">
-            <div class="section-title-group">
-              <h3 id="thumbnail-heading" class="section-title">Thumbnail frame</h3>
-              <span id="thumbnail-meta" class="section-meta"></span>
-            </div>
-            <div class="section-controls">
-              <button type="button" class="btn-quiet btn-small" data-section-regen="thumbnail" data-target="primary">Regenerate</button>
-              <button type="button" class="btn-quiet btn-small" data-section-refine-toggle="thumbnail" data-target="primary" aria-expanded="false">Refine</button>
-              <button id="copy-overlay-btn" type="button" class="btn-copy">Copy overlay</button>
-              <button id="copy-concept-btn" type="button" class="btn-copy">Copy concept</button>
-            </div>
-          </div>
-          <form class="section-refine-row" data-section-refine-form="thumbnail" data-target="primary" hidden>
-            <input type="text" class="input-control" maxlength="160" placeholder="Refine thumbnail..." aria-label="Refine thumbnail instruction" />
-            <button type="submit" class="btn-copy btn-small">Apply</button>
-          </form>
-          <p id="thumbnail-warning" class="warning-banner" hidden></p>
-          <div class="thumbnail-layout">
-            <div class="thumbnail-frame">
-              <p id="thumbnail-overlay" class="thumbnail-overlay-preview"></p>
-            </div>
-            <div class="thumbnail-details">
-              <p id="thumbnail-concept" class="thumbnail-concept"></p>
-            </div>
-          </div>
-        </article>
-
-        <article class="sheet-section" aria-labelledby="preview-heading">
-          <div class="section-bar">
-            <div class="section-title-group">
-              <h3 id="preview-heading" class="section-title">Approximate search preview</h3>
-              <span class="section-meta">Not affiliated with YouTube</span>
-            </div>
-            <div class="section-controls" role="group" aria-label="Search preview width">
-              <button id="preview-desktop-btn" type="button" class="btn-quiet btn-small is-active" aria-pressed="true">Desktop</button>
-              <button id="preview-mobile-btn" type="button" class="btn-quiet btn-small" aria-pressed="false">Mobile</button>
-            </div>
-          </div>
-          <div id="search-preview-box" class="search-preview is-desktop">
-            <div class="preview-thumb">
-              <span id="preview-thumb-overlay" class="preview-thumb-text"></span>
-              <span class="preview-duration">03:42</span>
-            </div>
-            <div class="preview-copy">
-              <p id="preview-title" class="preview-title"></p>
-              <p class="preview-channel">Studio channel · 0 views · Just now</p>
-              <p id="preview-snippet" class="preview-snippet"></p>
-              <p id="preview-truncation-note" class="preview-note" hidden></p>
-            </div>
-          </div>
-        </article>
       </div>
 
-      <div id="column-secondary" class="package-column" hidden></div>
+      <div class="empty-tools">
+        <span class="section-meta">Or jump directly to:</span>
+        <button type="button" class="btn-ghost btn-small" data-switch-tab="studio">
+          Open Thumbnail studio
+        </button>
+        {
+          youtubeConfigured && (
+            <button type="button" class="btn-ghost btn-small" data-switch-tab="market">
+              Check YouTube market
+            </button>
+          )
+        }
+      </div>
+    </div>
+
+    <div id="sheet-results" class="sheet-results" hidden>
+      <div id="sheet-columns" class="sheet-columns">
+        <div id="column-primary" class="package-column">
+          <div id="primary-col-header" class="column-banner" hidden>
+            <span id="primary-col-lang" class="column-lang"></span>
+            <button id="primary-col-copy-btn" type="button" class="btn-copy">Copy language</button>
+          </div>
+
+          <article class="sheet-section" aria-labelledby="titles-heading">
+            <div class="section-bar">
+              <div class="section-title-group">
+                <h3 id="titles-heading" class="section-title">Title takes</h3>
+                <span id="titles-meta" class="section-meta"></span>
+              </div>
+              <div class="section-controls">
+                <button type="button" class="btn-ghost btn-small" data-section-regen="titles" data-target="primary">Regenerate</button>
+                <button type="button" class="btn-ghost btn-small" data-section-refine-toggle="titles" data-target="primary" aria-expanded="false">Refine</button>
+                <button id="copy-chosen-title-btn" type="button" class="btn-copy">Copy chosen</button>
+              </div>
+            </div>
+            <form class="section-refine-row" data-section-refine-form="titles" data-target="primary" hidden>
+              <input type="text" class="input-control" maxlength="160" placeholder="Refine titles (e.g. shorter, punchier)..." aria-label="Refine titles instruction" />
+              <button type="submit" class="btn-copy btn-small">Apply</button>
+            </form>
+            <p id="titles-warning" class="warning-banner" hidden></p>
+            <ul id="takes-list" class="takes-list" role="radiogroup" aria-label="Title takes"></ul>
+          </article>
+
+          <article class="sheet-section" aria-labelledby="description-heading">
+            <div class="section-bar">
+              <div class="section-title-group">
+                <h3 id="description-heading" class="section-title">Description</h3>
+                <span id="description-meta" class="section-meta"></span>
+                <span id="description-bytes-meta" class="section-meta"></span>
+              </div>
+              <div class="section-controls">
+                <button type="button" class="btn-ghost btn-small" data-section-regen="description" data-target="primary">Regenerate</button>
+                <button type="button" class="btn-ghost btn-small" data-section-refine-toggle="description" data-target="primary" aria-expanded="false">Refine</button>
+                <button id="copy-description-btn" type="button" class="btn-copy">Copy</button>
+              </div>
+            </div>
+            <form class="section-refine-row" data-section-refine-form="description" data-target="primary" hidden>
+              <input type="text" class="input-control" maxlength="160" placeholder="Refine description (e.g. more poetic)..." aria-label="Refine description instruction" />
+              <button type="submit" class="btn-copy btn-small">Apply</button>
+            </form>
+            <p id="description-warning" class="warning-banner" hidden></p>
+            <p id="description-body" class="description-body"></p>
+            <p id="description-footer-preview" class="description-footer-preview" hidden></p>
+          </article>
+
+          <div class="tags-grid">
+            <article class="sheet-section" aria-labelledby="hashtags-heading">
+              <div class="section-bar">
+                <div class="section-title-group">
+                  <h3 id="hashtags-heading" class="section-title">Hashtags</h3>
+                  <span id="hashtags-meta" class="section-meta"></span>
+                  <span id="hashtags-limit-meta" class="section-meta"></span>
+                </div>
+                <div class="section-controls">
+                  <button type="button" class="btn-ghost btn-small" data-section-regen="hashtags" data-target="primary">Regenerate</button>
+                  <button type="button" class="btn-ghost btn-small" data-section-refine-toggle="hashtags" data-target="primary" aria-expanded="false">Refine</button>
+                  <button id="copy-hashtags-btn" type="button" class="btn-copy">Copy</button>
+                </div>
+              </div>
+              <form class="section-refine-row" data-section-refine-form="hashtags" data-target="primary" hidden>
+                <input type="text" class="input-control" maxlength="160" placeholder="Refine hashtags..." aria-label="Refine hashtags instruction" />
+                <button type="submit" class="btn-copy btn-small">Apply</button>
+              </form>
+              <p id="hashtags-warning" class="warning-banner" hidden></p>
+              <div id="hashtags-list" class="token-list" aria-label="Click any hashtag to copy it"></div>
+            </article>
+
+            <article class="sheet-section" aria-labelledby="tags-heading">
+              <div class="section-bar">
+                <div class="section-title-group">
+                  <h3 id="tags-heading" class="section-title">Search tags</h3>
+                  <span id="tags-meta" class="section-meta"></span>
+                </div>
+                <div class="section-controls">
+                  <button type="button" class="btn-ghost btn-small" data-section-regen="tags" data-target="primary">Regenerate</button>
+                  <button type="button" class="btn-ghost btn-small" data-section-refine-toggle="tags" data-target="primary" aria-expanded="false">Refine</button>
+                  <button id="copy-tags-btn" type="button" class="btn-copy">Copy</button>
+                </div>
+              </div>
+              <form class="section-refine-row" data-section-refine-form="tags" data-target="primary" hidden>
+                <input type="text" class="input-control" maxlength="160" placeholder="Refine search tags..." aria-label="Refine search tags instruction" />
+                <button type="submit" class="btn-copy btn-small">Apply</button>
+              </form>
+              <p id="tags-warning" class="warning-banner" hidden></p>
+              <div id="tags-list" class="token-list" aria-label="Click any tag to copy it"></div>
+              <p id="tags-line" class="tags-line"></p>
+            </article>
+          </div>
+
+          <article class="sheet-section" aria-labelledby="thumbnail-heading">
+            <div class="section-bar">
+              <div class="section-title-group">
+                <h3 id="thumbnail-heading" class="section-title">Thumbnail frame</h3>
+                <span id="thumbnail-meta" class="section-meta"></span>
+              </div>
+              <div class="section-controls">
+                <button type="button" class="btn-ghost btn-small" data-section-regen="thumbnail" data-target="primary">Regenerate</button>
+                <button type="button" class="btn-ghost btn-small" data-section-refine-toggle="thumbnail" data-target="primary" aria-expanded="false">Refine</button>
+                <button id="copy-overlay-btn" type="button" class="btn-copy">Copy overlay</button>
+                <button id="copy-concept-btn" type="button" class="btn-copy">Copy concept</button>
+              </div>
+            </div>
+            <form class="section-refine-row" data-section-refine-form="thumbnail" data-target="primary" hidden>
+              <input type="text" class="input-control" maxlength="160" placeholder="Refine thumbnail..." aria-label="Refine thumbnail instruction" />
+              <button type="submit" class="btn-copy btn-small">Apply</button>
+            </form>
+            <p id="thumbnail-warning" class="warning-banner" hidden></p>
+            <div class="thumbnail-layout">
+              <div class="thumbnail-frame">
+                <p id="thumbnail-overlay" class="thumbnail-overlay-preview"></p>
+              </div>
+              <div class="thumbnail-details">
+                <p id="thumbnail-concept" class="thumbnail-concept"></p>
+                <div>
+                  <button type="button" class="btn-quiet btn-small" data-open-studio="true" data-target="primary">Open in Thumbnail studio</button>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <article class="sheet-section" aria-labelledby="preview-heading">
+            <div class="section-bar">
+              <div class="section-title-group">
+                <h3 id="preview-heading" class="section-title">Approximate search preview</h3>
+                <span class="section-meta">Not affiliated with YouTube</span>
+              </div>
+              <div class="section-controls" role="group" aria-label="Search preview width">
+                <button id="preview-desktop-btn" type="button" class="btn-quiet btn-small is-active" aria-pressed="true">Desktop</button>
+                <button id="preview-mobile-btn" type="button" class="btn-quiet btn-small" aria-pressed="false">Mobile</button>
+              </div>
+            </div>
+            <div id="search-preview-box" class="search-preview is-desktop">
+              <div class="preview-thumb">
+                <span id="preview-thumb-overlay" class="preview-thumb-text"></span>
+                <span class="preview-duration">03:42</span>
+              </div>
+              <div class="preview-copy">
+                <p id="preview-title" class="preview-title"></p>
+                <p class="preview-channel">Studio channel · 0 views · Just now</p>
+                <p id="preview-snippet" class="preview-snippet"></p>
+                <p id="preview-truncation-note" class="preview-note" hidden></p>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <div id="column-secondary" class="package-column" hidden></div>
+      </div>
     </div>
   </div>
 
-  <ThumbnailStudio />
-  {youtubeConfigured && <MarketPanel />}
+  <div id="panel-studio" class="tab-panel" role="tabpanel" aria-labelledby="tab-studio" hidden>
+    <ThumbnailStudio />
+  </div>
+
+  {
+    youtubeConfigured && (
+      <div id="panel-market" class="tab-panel" role="tabpanel" aria-labelledby="tab-market" hidden>
+        <MarketPanel />
+      </div>
+    )
+  }
 </section>
