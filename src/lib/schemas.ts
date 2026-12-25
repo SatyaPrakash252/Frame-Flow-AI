@@ -290,6 +290,44 @@ export const GenerateResponseSchema = z.object({
 
 export type GenerateResponse = z.infer<typeof GenerateResponseSchema>;
 
+export const MAX_MARKET_QUERY_LENGTH = 160;
+export const MAX_MARKET_RESULTS = 10;
+
+export const MarketQuerySchema = z.object({
+  q: z
+    .string()
+    .trim()
+    .min(1, 'Enter a search query to check YouTube.')
+    .max(MAX_MARKET_QUERY_LENGTH, 'Search query must be 160 characters or fewer.'),
+});
+
+export type MarketQuery = z.infer<typeof MarketQuerySchema>;
+
+export const MarketVideoSchema = z.object({
+  id: z.string().regex(/^[A-Za-z0-9_-]{1,32}$/),
+  title: z.string().min(1),
+  channelTitle: z.string().min(1),
+  publishedAt: z.string().min(1),
+  viewCount: z.string().regex(/^\d+$/).nullable(),
+  url: z
+    .string()
+    .url()
+    .refine((value) => value.startsWith('https://www.youtube.com/watch?v=')),
+});
+
+export type MarketVideo = z.infer<typeof MarketVideoSchema>;
+
+export const MarketResponseSchema = z.object({
+  query: z.string().min(1),
+  source: z.literal('YouTube'),
+  cached: z.boolean(),
+  fetchedAt: z.string().min(1),
+  expiresAt: z.string().min(1),
+  videos: z.array(MarketVideoSchema).max(MAX_MARKET_RESULTS),
+});
+
+export type MarketResponse = z.infer<typeof MarketResponseSchema>;
+
 /** Removes angle brackets so raw markup tokens never enter output fields. */
 export function stripAngleBrackets(value: string): string {
   return value.replace(/[<>]/g, '');
