@@ -303,6 +303,25 @@ textarea {
 .file-control {
   width: 100%;
   font-size: 0.875rem;
+  color: var(--ink-muted);
+}
+
+.file-control::file-selector-button {
+  min-height: 32px;
+  margin-right: 10px;
+  padding: 4px 10px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.file-control::file-selector-button:hover {
+  background: var(--surface);
 }
 
 .input-control[aria-invalid='true'],
@@ -1764,10 +1783,14 @@ textarea {
     padding: var(--space-2);
   }
 
+  .workspace-tabs {
+    gap: 2px 10px;
+  }
+
   .tab-btn {
-    margin-right: 10px;
+    margin-right: 0;
     padding: 8px 2px;
-    font-size: 0.875rem;
+    font-size: 0.78125rem;
   }
 
   .drawer-header,

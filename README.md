@@ -4,16 +4,16 @@ A cutting-room tool for AI film and music studios. Turn a song, short film, or t
 
 ## What is live (Phases 1, 2 & 3)
 
-- **The Slate & Contact Sheet**: Two-column desktop layout (`320px+` stacked mobile with sticky Generate action bar), light and dark cutting-room themes, self-hosted Anybody, Hanken Grotesk, Noto Sans Devanagari, and Noto Sans Oriya typography.
-- **Languages & Side-by-Side Mode**: English, Hindi, Hinglish, and Odia across Cinematic, Emotional, Playful, and Mysterious tones, with an optional second language rendered side by side.
+- **The Slate & 3-Tab Cutting-Room Workbench**: Two-column desktop layout (`320px+` stacked mobile with sticky Generate bar), light and dark cutting-room themes, borderless keyboard-navigable workspace tabs (`Contact sheet`, `Thumbnail studio`, `YouTube market`), one-click starter briefs, and self-hosted Anybody, Hanken Grotesk, Noto Sans Devanagari, and Noto Sans Oriya typography.
+- **Languages & Side-by-Side Mode**: English, Hindi, Hinglish, and Odia across Cinematic, Emotional, Playful, and Mysterious tones, with native-script enforcement and an optional second language rendered side by side.
 - **Grounding**: Optional paste of lyrics, script, or synopsis (up to 4,000 characters) plus optional cover art resized in-browser (`<= 1024px` max edge, `< 1 MB`) and verified server-side by magic bytes and decoded size.
-- **Regenerate, Refine & Undo**: Regenerate any single section (`titles`, `description`, `hashtags`, `tags`, `thumbnail`) without altering the others, refine a section or whole package with a short instruction, and step back with **Undo**.
+- **Regenerate, Refine, Quick Presets & Undo**: Regenerate any single section (`titles`, `description`, `hashtags` preserving the top 3 core tags, `tags`, `thumbnail`), apply quick refine presets or custom instructions, click any single hashtag or tag chip to copy it, and step back with **Undo**.
 - **Deterministic Title Check**: Score-free, code-computed checks per title for `70` visible / `100` YouTube limit, `<` or `>`, shouting caps, and repeated words.
 - **Approximate Search Preview & Studio Footer**: Desktop and mobile width search previews (explicitly labelled as approximate, with no YouTube logo), saved local credits & links footer appended to descriptions/exports, and live counters against `5000` UTF-8 bytes and `60` total hashtags.
 - **History & Package Exports**: Versioned `localStorage` history (`frameflow.history.v1`, falling back to session memory if blocked or full) with search, reopen, delete, two-step clear all, validated JSON export/import, plus `.txt` and `.md` package exports. Never stores `currentPackage`, cover art images, or keys.
 - **Server-only AI & Auth**: `POST /api/generate` is the sole `@google/genai` call site, defaulting to `gemini-3.5-flash-lite` (override with `GEMINI_MODEL`), using structured JSON output, one automatic retry, a 45-second overall deadline (`maxDuration: 45`), item-level repair/warnings, and optional constant-time `STUDIO_KEY` enforcement.
-- **Browser Thumbnail Studio**: Client-only 1280×720 Canvas composer accepting JPEG/PNG/WebP images (or attached cover art), custom overlay text, 3×3 framing position grid, adjustable size, colour presets & picker, outline weight & colour, a 168 px small feed legibility preview, and iterative JPEG export guaranteed under 2 MB.
-- **YouTube Market Research (`GET /api/market?q=`)**: Click-only lookup combining YouTube `search.list` (`part=snippet`, `type=video`, `maxResults=10`) and `videos.list` (`part=snippet,statistics`) to show up to 10 public videos (title, channel, views, publish date, watch link) with no derived scores, attributed as YouTube data, cached for 6 hours (`21,600s`) across memory/browser/CDN, hidden completely when `YOUTUBE_API_KEY` is missing, and accompanied by [/privacy-terms](/privacy-terms) linking the YouTube Terms of Service and Google Privacy Policy.
+- **Browser Thumbnail Studio**: Client-only 1280×720 Canvas composer accepting drag-and-drop or uploaded JPEG/PNG/WebP images (plus attached cover art or generated overlay text), `3×3` framing position grid, adjustable size, colour presets & picker, outline weight & colour, **Flip ink**, preview-only YouTube **Safe guides**, a `168 px` small feed preview, and iterative JPEG export guaranteed under 2 MB.
+- **YouTube Market Research (`GET /api/market?q=`)**: Click-only lookup combining YouTube `search.list` (`part=snippet`, `type=video`, `maxResults=10`) and `videos.list` (`part=snippet,statistics`)—plus a one-click **Check YouTube** handoff from the chosen title—showing up to 10 public videos (title, channel, views, publish date, watch link) with no derived scores, attributed as YouTube data, cached for 6 hours (`21,600s`) across memory/browser/CDN, hidden completely when `YOUTUBE_API_KEY` is missing, and accompanied by [/privacy-terms](/privacy-terms) linking the YouTube Terms of Service and Google Privacy Policy.
 
 ## Run locally
 
@@ -49,7 +49,7 @@ Never expose secrets via `PUBLIC_` variables or commit `.env`.
 ## Deploy (Vercel)
 
 1. Push the repository to GitHub and import it at Vercel.
-2. Add `GEMINI_API_KEY` (and optional `STUDIO_KEY` / `GEMINI_MODEL`) in Vercel Environment Variables.
+2. Add `GEMINI_API_KEY` and `YOUTUBE_API_KEY` (and optional `STUDIO_KEY` / `GEMINI_MODEL`) in Vercel Environment Variables. Note that local `npm run dev` reads [`.env`](file:///d:/FrameFlowAi/.env) automatically via [src/lib/env.ts](file:///d:/FrameFlowAi/src/lib/env.ts) without baking secrets into builds.
 3. In **Vercel > Firewall**, add a rate-limit rule on `/api/*` (around 10 requests per minute per IP).
 4. Verify security headers on the deployed URL (`Content-Security-Policy` with `frame-ancestors 'none'` and no `'unsafe-inline'`/`'unsafe-eval'` scripts, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, `X-Frame-Options: DENY`).
 

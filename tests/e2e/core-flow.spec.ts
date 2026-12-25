@@ -641,6 +641,13 @@ test('Phase 3 workflow: browser thumbnail studio (1280x720 JPG < 2MB), click-onl
   await expect(page.locator('#panel-market')).toBeVisible();
   expect(marketCalls).toBe(0);
 
+  // Check chosen title -> Market query handoff keeps click-only guarantee (0 requests until Search)
+  await page.click('#tab-sheet');
+  await page.click('#column-primary [data-check-title-market]');
+  await expect(page.locator('#panel-market')).toBeVisible();
+  await expect(page.locator('#market-query')).toHaveValue(MOCK_RESPONSE.primary.titles[0].text);
+  expect(marketCalls).toBe(0);
+
   // Market Panel: empty validation, click search -> 10 results, 6h client cache on repeat click
   await expect(page.locator('#market-panel')).toContainText('Data from YouTube');
   await page.fill('#market-query', '   ');

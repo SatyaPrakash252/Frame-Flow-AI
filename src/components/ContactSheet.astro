@@ -78,7 +78,7 @@ const REFINE_PRESETS = [
             data-tab-target="market"
             tabindex="-1"
           >
-            What's already out there
+            YouTube market
           </button>
         )
       }
@@ -204,6 +204,9 @@ const REFINE_PRESETS = [
               <div class="section-controls">
                 <button type="button" class="btn-ghost btn-small" data-section-regen="titles" data-target="primary">Regenerate</button>
                 <button type="button" class="btn-ghost btn-small" data-section-refine-toggle="titles" data-target="primary" aria-expanded="false">Refine</button>
+                {youtubeConfigured && (
+                  <button type="button" class="btn-ghost btn-small" data-check-title-market="true" data-target="primary">Check YouTube</button>
+                )}
                 <button id="copy-chosen-title-btn" type="button" class="btn-copy">Copy chosen</button>
               </div>
             </div>

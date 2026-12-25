@@ -1164,6 +1164,18 @@ function wireColumnActions(refs: ColumnRefs): void {
       switchWorkspaceTab('studio', true);
     });
   });
+
+  refs.root.querySelectorAll<HTMLButtonElement>('[data-check-title-market]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const pkg = getTargetPackage(refs.target);
+      const chosen = pkg?.titles[getChosenIndex(refs.target)] ?? pkg?.titles[0];
+      switchWorkspaceTab('market', false);
+      if (chosen?.text) {
+        marketPanel.setQueryAndFocus(chosen.text);
+        announce(`Loaded chosen title into YouTube search: ${chosen.text}`);
+      }
+    });
+  });
 }
 
 const tabButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.workspace-tabs [role="tab"]'));

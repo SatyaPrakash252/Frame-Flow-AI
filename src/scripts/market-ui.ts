@@ -9,6 +9,7 @@ interface ClientMarketCacheItem {
 
 export interface MarketPanelController {
   suggestQuery: (queryText: string) => void;
+  setQueryAndFocus: (queryText: string) => void;
 }
 
 function formatViews(viewCount: string | null): string {
@@ -45,6 +46,7 @@ export function initMarketPanel(options: {
   if (!panel) {
     return {
       suggestQuery: () => {},
+      setQueryAndFocus: () => {},
     };
   }
 
@@ -187,6 +189,13 @@ export function initMarketPanel(options: {
       if (!queryInput.value.trim() && queryText.trim()) {
         queryInput.value = queryText.trim().slice(0, 160);
       }
+    },
+    setQueryAndFocus(queryText: string) {
+      const cleaned = queryText.trim().slice(0, 160);
+      if (cleaned) {
+        queryInput.value = cleaned;
+      }
+      queryInput.focus();
     },
   };
 }
