@@ -45,7 +45,11 @@ import {
 } from '../lib/schemas';
 import { checkTitle } from '../lib/title-check';
 
-const THEME_STORAGE_KEY = 'frameflow.theme.v1';
+import {
+  applyThemePreference,
+  readThemePreference,
+} from '../lib/theme';
+
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 type TargetColumn = 'primary' | 'secondary';
@@ -355,27 +359,6 @@ function updateFooterCounters(): void {
   const footerBlock = buildStudioFooterBlock(footerConfig);
   footerSummaryMeta.textContent =
     footerConfig.enabled && footerBlock ? 'Active' : footerBlock ? 'Paused' : 'Saved locally';
-}
-
-function readThemePreference(): 'light' | 'dark' {
-  try {
-    const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
-    if (stored === 'dark' || stored === 'light') return stored;
-  } catch {
-    // Storage blocked: fall back to system preference.
-  }
-  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-}
-
-function applyTheme(theme: 'light' | 'dark'): void {
-  document.documentElement.dataset.theme = theme;
-  themeToggleBtn.setAttribute('aria-pressed', String(theme === 'dark'));
-  themeToggleBtn.textContent = theme === 'dark' ? 'Light' : 'Dark';
-  try {
-    window.localStorage.setItem(THEME_STORAGE_KEY, theme);
-  } catch {
-    // Ignore when storage is blocked.
-  }
 }
 
 async function copyText(button: HTMLButtonElement, text: string, label: string): Promise<void> {
@@ -1305,7 +1288,7 @@ exportMdBtn.addEventListener('click', () => {
 
 themeToggleBtn.addEventListener('click', () => {
   const current = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
-  applyTheme(current === 'dark' ? 'light' : 'dark');
+  applyThemePreference(current === 'dark' ? 'light' : 'dark', themeToggleBtn);
 });
 
 // History drawer interactions
@@ -1374,7 +1357,7 @@ document.addEventListener('keydown', (event) => {
 });
 
 // Initialize UI state
-applyTheme(readThemePreference());
+applyThemePreference(readThemePreference(), themeToggleBtn);
 syncSecondLanguageOptions();
 updateTopicCounter();
 updateGroundingCounter();

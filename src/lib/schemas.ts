@@ -310,7 +310,6 @@ export const MarketVideoSchema = z.object({
   publishedAt: z.string().min(1),
   viewCount: z.string().regex(/^\d+$/).nullable(),
   url: z
-    .string()
     .url()
     .refine((value) => value.startsWith('https://www.youtube.com/watch?v=')),
 });

@@ -1,0 +1,98 @@
+---
+import '@fontsource-variable/anybody';
+import '@fontsource-variable/hanken-grotesk';
+import '@fontsource/noto-sans-devanagari/400.css';
+import '@fontsource/noto-sans-devanagari/600.css';
+import '@fontsource/noto-sans-oriya/400.css';
+import '@fontsource/noto-sans-oriya/600.css';
+import '../styles/tokens.css';
+import '../styles/app.css';
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Privacy &amp; Terms — FrameFlow AI</title>
+    <meta
+      name="description"
+      content="Privacy disclosures, YouTube API Services notice, YouTube Terms of Service, and Google Privacy Policy links for FrameFlow AI."
+    />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <h1 class="brand-title">FrameFlow AI</h1>
+        <p class="brand-note">Privacy &amp; terms</p>
+      </div>
+      <div class="topbar-controls">
+        <a href="/" class="btn-quiet">Back to cutting room</a>
+        <button id="theme-toggle-btn" type="button" class="btn-quiet" aria-pressed="false">
+          Dark
+        </button>
+      </div>
+    </header>
+
+    <main class="legal-page">
+      <article class="legal-frame">
+        <h2 class="panel-heading">Privacy &amp; Terms</h2>
+
+        <section class="legal-section" aria-labelledby="youtube-api-heading">
+          <h3 id="youtube-api-heading" class="section-title">YouTube API Services</h3>
+          <p class="legal-copy">
+            When configured on the server, the optional "What's already out there" panel uses
+            YouTube API Services (<code>search.list</code> and <code>videos.list</code>) only when you
+            explicitly click Search. No background requests run on page load or metadata generation.
+          </p>
+          <p class="legal-copy">
+            By using the YouTube lookup feature in FrameFlow AI, you agree to be bound by the
+            <a
+              href="https://www.youtube.com/t/terms"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-link"
+            >
+              YouTube Terms of Service
+            </a>
+            and acknowledge the
+            <a
+              href="https://policies.google.com/privacy"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-link"
+            >
+              Google Privacy Policy
+            </a>.
+          </p>
+          <p class="legal-copy">
+            Public YouTube search responses (video title, channel name, view count, publish date,
+            and watch link) are displayed verbatim with attribution and cached for up to 6 hours to
+            protect the daily API quota. FrameFlow AI derives no scores or rankings from YouTube data.
+          </p>
+        </section>
+
+        <section class="legal-section" aria-labelledby="ai-notice-heading">
+          <h3 id="ai-notice-heading" class="section-title">Gemini AI processing</h3>
+          <p class="legal-copy">
+            Briefs, release settings, grounding lyrics or scripts, and attached cover art are sent to
+            Google Gemini only when you submit generation or refinement. When using free-tier AI keys,
+            avoid submitting unreleased or confidential studio material.
+          </p>
+        </section>
+
+        <section class="legal-section" aria-labelledby="storage-heading">
+          <h3 id="storage-heading" class="section-title">Browser storage &amp; images</h3>
+          <p class="legal-copy">
+            FrameFlow AI uses no user accounts and no server database. Saved release history and
+            Studio Footer credits or links stay inside your browser's local storage (or session
+            memory if browser storage is blocked). Thumbnail Studio image uploads, framing, and
+            1280×720 JPG exports run entirely in your browser and are never uploaded when exporting thumbnails.
+          </p>
+        </section>
+      </article>
+    </main>
+
+    <script src="../scripts/privacy.ts"></script>
+  </body>
+</html>
