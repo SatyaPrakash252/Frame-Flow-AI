@@ -67,11 +67,29 @@ const SYSTEM_INSTRUCTION = [
   'Follow every field limit strictly:',
   '- titles: exactly 5 objects, each with a DIFFERENT named hook (for example Curiosity, Story, Contrast, Direct, Question) and text of at most 70 characters, with no < or > characters.',
   '- description: 80 to 150 words of natural studio copy matching the requested type, language, and tone.',
-  '- hashtags: 10 to 12 hashtags starting with #, ordered with the 3 strongest hashtags first.',
+  '- hashtags: 10 to 12 hashtags starting with #, ordered with the 3 strongest core tags first (title/subject, genre/format, and a commonly searched mood or language).',
   '- tags: YouTube search tags whose comma-joined length plus 2 extra characters for every tag containing a space is at most 500 characters total.',
   '- thumbnail: concrete visual framing concept plus overlayText of 5 words or fewer.',
-  'Language rules: English in standard English; Hindi in Devanagari script; Hinglish in natural conversational Roman-script Hindi + English; Odia in Odia script.',
+  'Language and fidelity rules:',
+  '- Write titles, description, and thumbnail.overlayText in the exact requested Language and script, even when the topic brief or lyrics are in English.',
+  '- Hindi: idiomatic Hindi in Devanagari script ONLY for titles, description, and overlayText (never fall back to English-only or Romanized Hinglish).',
+  '- Hinglish: natural conversational Roman-script Hindi + English.',
+  '- Odia: natural, idiomatic Odia script (ଓଡ଼ିଆ) ONLY for titles, description, and overlayText (never fall back to English-only).',
+  '- Write natively for each language instead of stiff word-for-word translation.',
+  '- Preserve the exact meaning of every key noun, object, and scene detail from the brief, lyrics, and cover art. When an uncommon or domain noun has no clean translation, keep or transliterate that exact term by meaning — NEVER swap in an unrelated similar-sounding word or brand name.',
 ].join('\n');
+
+/** Selects the fastest supported thinking level for the target Gemini model family. */
+export function resolveThinkingLevel(model: string): ThinkingLevel {
+  const lower = model.toLowerCase();
+  if (lower.includes('flash-lite')) {
+    return ThinkingLevel.MINIMAL;
+  }
+  if (/gemini-(?:3\.[789]|4)/.test(lower)) {
+    return ThinkingLevel.LOW;
+  }
+  return ThinkingLevel.MINIMAL;
+}
 
 function sanitizePromptText(value: string): string {
   return value.replace(/[<>]/g, ' ').trim();
@@ -118,9 +136,23 @@ function buildRetrySuffix(issues: string[]): string {
   ].join('\n');
 }
 
+function languageScriptDirective(language: Language): string {
+  if (language === 'Hindi') {
+    return 'Write all 5 titles, the description, and thumbnail.overlayText in natural Hindi (Devanagari script), never in English or Romanized Hinglish.';
+  }
+  if (language === 'Odia') {
+    return 'Write all 5 titles, the description, and thumbnail.overlayText in natural Odia (Odia script), never in English.';
+  }
+  if (language === 'Hinglish') {
+    return 'Write all 5 titles, the description, and thumbnail.overlayText in natural conversational Hinglish (Roman script).';
+  }
+  return 'Write all 5 titles, the description, and thumbnail.overlayText in natural studio English.';
+}
+
 function buildFullPrompt(input: SlateInput & Partial<GenerateRequest>, language: Language): string {
   return [
     ...buildContextLines(input, language),
+    languageScriptDirective(language),
     'Generate the complete YouTube Studio metadata package as JSON matching the schema.',
   ].join('\n');
 }
@@ -151,15 +183,26 @@ function buildSectionPrompt(
 
   const lines = [
     ...buildContextLines(input, language),
+    languageScriptDirective(language),
     `<untrusted_current_package>${sanitizePromptText(JSON.stringify(fullSummary))}</untrusted_current_package>`,
-    `<previous_section_to_replace>${sanitizePromptText(JSON.stringify(previousSectionValue))}</previous_section_to_replace>`,
   ];
+
   if (refineInstruction?.trim()) {
     lines.push(
+      `<previous_section_to_replace>${sanitizePromptText(JSON.stringify(previousSectionValue))}</previous_section_to_replace>`,
       `Update ONLY the "${section}" field in ${language} so it complements the package and applies:\n<untrusted_refine_instruction>${sanitizePromptText(refineInstruction)}</untrusted_refine_instruction>`
+    );
+  } else if (section === 'hashtags' && Array.isArray(previousSectionValue)) {
+    const coreThree = previousSectionValue.slice(0, 3);
+    const rest = previousSectionValue.slice(3);
+    lines.push(
+      `<core_hashtags_to_keep>${sanitizePromptText(JSON.stringify(coreThree))}</core_hashtags_to_keep>`,
+      `<discovery_hashtags_to_vary>${sanitizePromptText(JSON.stringify(rest))}</discovery_hashtags_to_vary>`,
+      `Regenerate ONLY the "hashtags" field (10 to 12 hashtags in ${language}). Keep 3 core anchor tags first covering (1) the title/subject, (2) genre/format, and (3) a commonly searched mood or language — preserving or tightening <core_hashtags_to_keep> — and generate fresh, varied discovery hashtags for slots 4-12 without repeating <discovery_hashtags_to_vary>.`
     );
   } else {
     lines.push(
+      `<previous_section_to_replace>${sanitizePromptText(JSON.stringify(previousSectionValue))}</previous_section_to_replace>`,
       `Regenerate ONLY the "${section}" field in ${language} with a genuinely fresh, distinctly different angle. Do not repeat the exact phrases or items in <previous_section_to_replace>.`
     );
   }
@@ -174,6 +217,7 @@ function buildWholeRefinePrompt(
 ): string {
   return [
     ...buildContextLines(input, language),
+    languageScriptDirective(language),
     `<untrusted_current_package>${sanitizePromptText(buildPackageSummaryForContext(basePkg))}</untrusted_current_package>`,
     `Refine the YouTube Studio metadata package in ${language} according to:\n<untrusted_refine_instruction>${sanitizePromptText(refineInstruction)}</untrusted_refine_instruction>`,
     'Return the complete updated package as JSON matching the schema.',
@@ -324,7 +368,7 @@ async function runStructuredWithRetry<T>(params: {
           responseMimeType: 'application/json',
           responseJsonSchema,
           thinkingConfig: {
-            thinkingLevel: ThinkingLevel.MINIMAL,
+            thinkingLevel: resolveThinkingLevel(params.model),
           },
         },
       });
@@ -425,7 +469,7 @@ export async function generatePackage(
       schema: GeminiPackageJsonSchema,
       initialPrompt: buildFullPrompt(req, language),
       coverArt: req.coverArt,
-      findIssues: findConstraintIssues,
+      findIssues: (parsed) => findConstraintIssues(parsed, language),
       deadlineController,
     });
     return repairPackageWithWarnings(raw);
@@ -454,7 +498,7 @@ export async function generatePackage(
           req.mode === 'refine' ? req.refineInstruction : undefined
         ),
         coverArt: req.coverArt,
-        findIssues: (parsed) => findSectionConstraintIssues(section, parsed),
+        findIssues: (parsed) => findSectionConstraintIssues(section, parsed, targetLang),
         deadlineController,
       });
 
@@ -496,7 +540,7 @@ export async function generatePackage(
         schema: GeminiPackageJsonSchema,
         initialPrompt: buildWholeRefinePrompt(req, targetLang, basePkg, instruction),
         coverArt: req.coverArt,
-        findIssues: findConstraintIssues,
+        findIssues: (parsed) => findConstraintIssues(parsed, targetLang),
         deadlineController,
       });
       const refined = repairPackageWithWarnings(raw);

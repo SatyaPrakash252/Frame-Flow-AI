@@ -279,4 +279,15 @@ describe('Phase 2 schemas, cover art magic bytes, and section merge', () => {
     expect(merged.hashtags[0]).toBe('#FreshTag1');
     expect(merged.warnings?.hashtags).toContain('dropped 2 extra');
   });
+
+  it('flags missing Devanagari or Odia script when expectedLanguage is Hindi or Odia', () => {
+    const englishOnlyRaw = makeValidRawPackage();
+    expect(findConstraintIssues(englishOnlyRaw, 'English')).toEqual([]);
+
+    const hindiIssues = findConstraintIssues(englishOnlyRaw, 'Hindi');
+    expect(hindiIssues.some((m) => m.includes('Devanagari'))).toBe(true);
+
+    const odiaIssues = findConstraintIssues(englishOnlyRaw, 'Odia');
+    expect(odiaIssues.some((m) => m.includes('Odia script'))).toBe(true);
+  });
 });

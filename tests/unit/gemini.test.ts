@@ -1,6 +1,6 @@
-import { ApiError, FinishReason, type GenerateContentResponse } from '@google/genai';
+import { ApiError, FinishReason, ThinkingLevel, type GenerateContentResponse } from '@google/genai';
 import { describe, expect, it, vi } from 'vitest';
-import { generatePackage, type GenerateModelClient } from '../../src/lib/gemini';
+import { generatePackage, resolveThinkingLevel, type GenerateModelClient } from '../../src/lib/gemini';
 import { repairPackageWithWarnings, type GeminiRawPackage, type SlateInput } from '../../src/lib/schemas';
 
 const FAKE_GEMINI_KEY = ['AIza', 'FakeTestKeyForUnitTestsOnly00001'].join('');
@@ -255,6 +255,14 @@ describe('generatePackage', () => {
       .mockResolvedValueOnce(
         makeResponse(
           makeValidJsonPayload({
+            titles: [
+              { hook: 'Curiosity', text: 'ବର୍ଷା ରାତିର ସଙ୍ଗୀତ' },
+              { hook: 'Story', text: 'ଚିଲିକା କୂଳରେ ବର୍ଷା' },
+              { hook: 'Contrast', text: 'ନୀରବ ରାତି ଓ ବର୍ଷା' },
+              { hook: 'Direct', text: 'ଓଡ଼ିଆ ଲୋଫାଇ ଗୀତ' },
+              { hook: 'Question', text: 'କେବେ ଫେରିବ ସେଇ ରାତି?' },
+            ],
+            description: Array.from({ length: 90 }, () => 'ବର୍ଷା').join(' '),
             thumbnail: { concept: 'Odia frame', overlayText: 'ବର୍ଷା ରାତି' },
           })
         )
@@ -328,5 +336,77 @@ describe('generatePackage', () => {
 
     expect(generateContent).toHaveBeenCalledTimes(2);
     expect(res.primary.titles).toHaveLength(5);
+  });
+
+  it('selects supported thinking level per model and keeps 3 core hashtags when regenerating hashtags', async () => {
+    expect(resolveThinkingLevel('gemini-3.5-flash-lite')).toBe(ThinkingLevel.MINIMAL);
+    expect(resolveThinkingLevel('gemini-3.6-flash')).toBe(ThinkingLevel.MINIMAL);
+    expect(resolveThinkingLevel('gemini-3.8-flash')).toBe(ThinkingLevel.LOW);
+    expect(resolveThinkingLevel('gemini-3.7-flash')).toBe(ThinkingLevel.LOW);
+
+    const basePkg = repairPackageWithWarnings(JSON.parse(makeValidJsonPayload()) as GeminiRawPackage);
+    const generateContent = vi.fn().mockResolvedValue(
+      makeResponse(
+        JSON.stringify({
+          hashtags: [
+            '#AIShortFilm',
+            '#Synthwave',
+            '#IndieCinema',
+            '#MidnightNeon',
+            '#RetroScore',
+            '#CinematicAudio',
+            '#RainyCut',
+            '#AudioDrama',
+            '#DarkWave',
+            '#StudioCut',
+          ],
+        })
+      )
+    );
+
+    await generatePackage(
+      {
+        ...BASE_INPUT,
+        mode: 'regenerate_section',
+        section: 'hashtags',
+        currentPackage: basePkg,
+        target: 'primary',
+      },
+      {
+        env: { GEMINI_API_KEY: FAKE_GEMINI_KEY, GEMINI_MODEL: 'gemini-3.7-flash' },
+        client: { generateContent },
+      }
+    );
+
+    const callArg = generateContent.mock.calls[0][0];
+    expect(callArg.config.thinkingConfig.thinkingLevel).toBe(ThinkingLevel.LOW);
+    expect(callArg.contents).toContain('<core_hashtags_to_keep>');
+    expect(callArg.contents).toContain('<discovery_hashtags_to_vary>');
+  });
+
+  it('retries when Hindi output slips into English-only and succeeds on Devanagari retry', async () => {
+    const englishFallback = makeValidJsonPayload();
+    const validHindi = makeValidJsonPayload({
+      titles: [
+        { hook: 'Curiosity', text: 'मानसून की रात और फेरी की गूंज' },
+        { hook: 'Story', text: 'पियर फोर पर चांदी का कोहरा' },
+        { hook: 'Contrast', text: 'सूने बेंच और लालटेन की रोशनी' },
+        { hook: 'Direct', text: 'मिडनाइट हार्बर फेरी गीत' },
+        { hook: 'Question', text: 'क्या फेरी फिर लौटेगी?' },
+      ],
+      description: Array.from({ length: 90 }, () => 'बारिश').join(' '),
+    });
+    const generateContent = vi
+      .fn()
+      .mockResolvedValueOnce(makeResponse(englishFallback))
+      .mockResolvedValueOnce(makeResponse(validHindi));
+
+    const res = await generatePackage(
+      { ...BASE_INPUT, language: 'Hindi' },
+      { env: { GEMINI_API_KEY: FAKE_GEMINI_KEY }, client: { generateContent } }
+    );
+
+    expect(generateContent).toHaveBeenCalledTimes(2);
+    expect(res.primary.titles[0].text).toContain('मानसून');
   });
 });

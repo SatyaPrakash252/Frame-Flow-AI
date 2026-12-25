@@ -479,7 +479,8 @@ function repairThumbnailSection(rawThumbnail: GeminiRawPackage['thumbnail']) {
 /** Finds soft constraint issues across a single section or the whole raw package. */
 export function findSectionConstraintIssues(
   section: SectionKey,
-  raw: Partial<GeminiRawPackage>
+  raw: Partial<GeminiRawPackage>,
+  expectedLanguage?: Language
 ): string[] {
   const issues: string[] = [];
 
@@ -493,6 +494,17 @@ export function findSectionConstraintIssues(
         issues.push(`Title "${t.text}": ${t.warning}`);
       }
     }
+    if (expectedLanguage === 'Hindi') {
+      const hasDevanagari = titles.some((t) => /\p{Script=Devanagari}/u.test(t.text));
+      if (!hasDevanagari) {
+        issues.push('Titles must be written in Hindi (Devanagari script), not English or Roman script.');
+      }
+    } else if (expectedLanguage === 'Odia') {
+      const hasOriya = titles.some((t) => /\p{Script=Oriya}/u.test(t.text));
+      if (!hasOriya) {
+        issues.push('Titles must be written in Odia (Odia script), not English.');
+      }
+    }
   }
 
   if (section === 'description') {
@@ -502,6 +514,13 @@ export function findSectionConstraintIssues(
       issues.push(
         `Description must be ${MIN_DESCRIPTION_WORDS}-${MAX_DESCRIPTION_WORDS} words, got ${descWords}.`
       );
+    }
+    if (expectedLanguage === 'Hindi' && !/\p{Script=Devanagari}/u.test(description)) {
+      issues.push(
+        'Description must be written in Hindi (Devanagari script), not English or Roman script.'
+      );
+    } else if (expectedLanguage === 'Odia' && !/\p{Script=Oriya}/u.test(description)) {
+      issues.push('Description must be written in Odia (Odia script), not English.');
     }
   }
 
@@ -542,8 +561,13 @@ export function findSectionConstraintIssues(
  * Checks whether raw Gemini output meets all ideal count and character constraints
  * before deciding whether to run the single corrective retry.
  */
-export function findConstraintIssues(raw: GeminiRawPackage): string[] {
-  return SECTION_KEYS.flatMap((section) => findSectionConstraintIssues(section, raw));
+export function findConstraintIssues(
+  raw: GeminiRawPackage,
+  expectedLanguage?: Language
+): string[] {
+  return SECTION_KEYS.flatMap((section) =>
+    findSectionConstraintIssues(section, raw, expectedLanguage)
+  );
 }
 
 /**
