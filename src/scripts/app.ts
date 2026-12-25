@@ -1,3 +1,4 @@
+import '../lib/zod-config';
 import {
   formatHashtagsBlock,
   formatPackageForCopy,
@@ -171,14 +172,15 @@ function createPencilSvg(): SVGSVGElement {
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('class', 'pencil-ring');
   svg.setAttribute('aria-hidden', 'true');
-  svg.setAttribute('viewBox', '0 0 360 88');
+  svg.setAttribute('viewBox', '0 0 360 100');
   svg.setAttribute('preserveAspectRatio', 'none');
 
   const path = document.createElementNS(SVG_NS, 'path');
   path.setAttribute('class', 'pencil-path');
+  path.setAttribute('vector-effect', 'non-scaling-stroke');
   path.setAttribute(
     'd',
-    'M18,16 C82,4 282,4 342,18 C358,28 358,64 338,74 C272,86 84,84 22,72 C5,62 6,24 28,13'
+    'M16,7 C86,2 276,2 346,7 C357,14 357,86 346,93 C276,98 86,98 14,93 C3,86 3,14 18,7 C28,4 42,3 56,4'
   );
   svg.appendChild(path);
   return svg;
