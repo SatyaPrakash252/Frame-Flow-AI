@@ -20,6 +20,7 @@ export default defineConfig({
       E2E: '1',
       HOST: '127.0.0.1',
       PORT: '4321',
+      YOUTUBE_API_KEY: ['e2e', 'youtube', 'mock', 'key'].join('_'),
     },
   },
   projects: [

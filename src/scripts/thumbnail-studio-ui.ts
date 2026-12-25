@@ -90,6 +90,16 @@ export function initThumbnailStudio(announce: (msg: string) => void): ThumbnailS
     outlineValue.textContent = `${outlineWidthInput.value} px`;
     outlineColorValue.textContent = outlineColorInput.value.toLowerCase();
 
+    const textColorLower = colorInput.value.toLowerCase();
+    document.querySelectorAll<HTMLButtonElement>('[data-thumb-text-color]').forEach((btn) => {
+      btn.setAttribute('aria-pressed', String(btn.dataset.thumbTextColor?.toLowerCase() === textColorLower));
+    });
+
+    const outlineColorLower = outlineColorInput.value.toLowerCase();
+    document.querySelectorAll<HTMLButtonElement>('[data-thumb-outline-color]').forEach((btn) => {
+      btn.setAttribute('aria-pressed', String(btn.dataset.thumbOutlineColor?.toLowerCase() === outlineColorLower));
+    });
+
     const cfg = readConfig();
     renderThumbnailToCanvas(
       mainCanvas,

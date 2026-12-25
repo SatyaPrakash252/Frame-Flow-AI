@@ -495,6 +495,167 @@ test('adversarial inputs: empty, 501 chars, emoji, Odia, XSS script tag, prompt 
   await guards.assertClean(true);
 });
 
+test('Phase 3 workflow: browser thumbnail studio (1280x720 JPG < 2MB), click-only YouTube market lookup + 6h cache, and /privacy-terms', async ({
+  page,
+  request,
+}) => {
+  const guards = attachPageGuards(page);
+
+  let marketCalls = 0;
+  const mockVideos = Array.from({ length: 10 }, (_, idx) => ({
+    id: `vid_${idx + 1}`,
+    title: idx === 0 ? 'Harbour <script>alert(1)</script> Ballad' : `Monsoon Ferry Take ${idx + 1}`,
+    channelTitle: `Studio Channel ${idx + 1}`,
+    publishedAt: '2026-06-15T10:00:00Z',
+    viewCount: idx === 9 ? null : String((idx + 1) * 1450),
+    url: `https://www.youtube.com/watch?v=vid_${idx + 1}`,
+  }));
+
+  await page.route('**/api/generate', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(MOCK_RESPONSE),
+    });
+  });
+
+  await page.route('**/api/market*', async (route) => {
+    marketCalls += 1;
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        query: 'midnight harbour ferry',
+        source: 'YouTube',
+        cached: false,
+        fetchedAt: '2026-12-25T15:00:00.000Z',
+        expiresAt: '2026-12-25T21:00:00.000Z',
+        videos: mockVideos,
+      }),
+    });
+  });
+
+  await page.goto('/');
+
+  // Zero automatic market API calls on initial page load or package generation
+  expect(marketCalls).toBe(0);
+  await page.fill('#topic', 'Midnight harbour ferry ballad after monsoon');
+  await page.click('#generate-btn');
+  await expect(page.locator('#sheet-results')).toBeVisible();
+  expect(marketCalls).toBe(0);
+
+  // Thumbnail Studio synced overlay text from generated package
+  await expect(page.locator('#thumb-overlay-input')).toHaveValue(
+    MOCK_RESPONSE.primary.thumbnail.overlayText
+  );
+
+  // Upload image -> adjust overlay text, position, size, colour, outline -> check small preview -> download 1280x720 JPG < 2MB
+  const stagePngBase64 = await page.evaluate(() => {
+    const c = document.createElement('canvas');
+    c.width = 1600;
+    c.height = 900;
+    const ctx = c.getContext('2d')!;
+    ctx.fillStyle = '#2233CC';
+    ctx.fillRect(0, 0, 1600, 900);
+    ctx.fillStyle = '#F2C200';
+    ctx.fillRect(140, 120, 420, 420);
+    return c.toDataURL('image/png').split(',')[1];
+  });
+
+  await page.setInputFiles('#thumb-file-input', {
+    name: 'still.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(stagePngBase64, 'base64'),
+  });
+  await expect(page.locator('#thumb-source-meta')).toContainText('1600×900');
+
+  await page.fill('#thumb-overlay-input', 'MIDNIGHT FERRY');
+  await page.click('label[for="thumb-pos-top-center"]');
+  await page.locator('#thumb-size-input').fill('92');
+  await page.locator('#thumb-size-input').dispatchEvent('input');
+  await page.click('[data-thumb-text-color="#f2c200"]');
+  await page.locator('#thumb-outline-width').fill('12');
+  await page.locator('#thumb-outline-width').dispatchEvent('input');
+  await page.click('[data-thumb-outline-color="#f4f5f2"]');
+
+  const smallPreviewNonEmpty = await page.evaluate(() => {
+    const small = document.getElementById('thumb-small-canvas') as HTMLCanvasElement;
+    const ctx = small.getContext('2d')!;
+    const px = ctx.getImageData(40, 40, 1, 1).data;
+    return px[3] === 255;
+  });
+  expect(smallPreviewNonEmpty).toBe(true);
+
+  const [jpgDownload] = await Promise.all([
+    page.waitForEvent('download'),
+    page.click('#thumb-download-btn'),
+  ]);
+  expect(jpgDownload.suggestedFilename()).toMatch(/-thumbnail-1280x720\.jpg$/);
+  const jpgPath = await jpgDownload.path();
+  const jpgBytes = fs.readFileSync(jpgPath!);
+  expect(jpgBytes.byteLength).toBeGreaterThan(1000);
+  expect(jpgBytes.byteLength).toBeLessThan(2_000_000);
+  expect(jpgBytes[0]).toBe(0xff);
+  expect(jpgBytes[1]).toBe(0xd8);
+  expect(jpgBytes[2]).toBe(0xff);
+
+  const exportedDims = await page.evaluate(async (bytesArr) => {
+    const blob = new Blob([new Uint8Array(bytesArr)], { type: 'image/jpeg' });
+    const bitmap = await createImageBitmap(blob);
+    const dims = { width: bitmap.width, height: bitmap.height };
+    bitmap.close();
+    return dims;
+  }, Array.from(jpgBytes));
+  expect(exportedDims).toEqual({ width: 1280, height: 720 });
+
+  // Market Panel: empty validation, click search -> 10 results, 6h client cache on repeat click
+  await expect(page.locator('#market-panel')).toContainText('Data from YouTube');
+  await page.fill('#market-query', '   ');
+  await page.click('#market-search-btn');
+  await expect(page.locator('#market-error-code')).toHaveText('BAD_INPUT');
+  expect(marketCalls).toBe(0);
+
+  await page.fill('#market-query', 'midnight harbour ferry');
+  await page.click('#market-search-btn');
+  await expect(page.locator('#market-list .market-item')).toHaveCount(10);
+  expect(marketCalls).toBe(1);
+  await expect(page.locator('#market-list .market-item').first()).toContainText('Studio Channel 1');
+  await expect(page.locator('#market-list .market-item').last()).toContainText('Views hidden');
+  expect(await page.locator('#market-list script').count()).toBe(0);
+
+  const firstLink = page.locator('#market-list .market-video-link').first();
+  await expect(firstLink).toHaveAttribute('href', 'https://www.youtube.com/watch?v=vid_1');
+  await expect(firstLink).toHaveAttribute('rel', 'noopener noreferrer');
+
+  // Normalized repeat click uses 6-hour client cache with zero extra requests
+  await page.fill('#market-query', '  MIDNIGHT   HARBOUR FERRY ');
+  await page.click('#market-search-btn');
+  await expect(page.locator('#market-status-meta')).toContainText('Cached (6h window)');
+  expect(marketCalls).toBe(1);
+
+  await guards.assertClean();
+
+  // Privacy & Terms page check: strict headers + YouTube & Google links + theme sync
+  const privacyHeadersRes = await request.get('/privacy-terms');
+  expect(privacyHeadersRes.status()).toBe(200);
+  expect(privacyHeadersRes.headers()['content-security-policy']).toContain("frame-ancestors 'none'");
+  expect(privacyHeadersRes.headers()['content-security-policy']).toContain("script-src 'self'");
+
+  await page.click('.room-footer a[href="/privacy-terms"]');
+  await expect(page).toHaveURL(/\/privacy-terms$/);
+  await expect(page.locator('a[href="https://www.youtube.com/t/terms"]')).toHaveAttribute(
+    'rel',
+    'noopener noreferrer'
+  );
+  await expect(page.locator('a[href="https://policies.google.com/privacy"]')).toHaveAttribute(
+    'rel',
+    'noopener noreferrer'
+  );
+  await page.click('#theme-toggle-btn');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await guards.assertClean();
+});
+
 test('responsive screenshots & overflow audit at 320, 768, 1440 in light and dark modes', async ({
   page,
 }) => {
@@ -520,6 +681,28 @@ test('responsive screenshots & overflow audit at 320, 768, 1440 in light and dar
     });
   });
 
+  await page.route('**/api/market*', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        query: 'monsoon short film trailer',
+        source: 'YouTube',
+        cached: false,
+        fetchedAt: '2026-12-25T15:00:00.000Z',
+        expiresAt: '2026-12-25T21:00:00.000Z',
+        videos: Array.from({ length: 3 }, (_, idx) => ({
+          id: `resp_${idx + 1}`,
+          title: `Monsoon Short Film Trailer Reference ${idx + 1}`,
+          channelTitle: `Cinema Archive ${idx + 1}`,
+          publishedAt: '2026-08-20T12:00:00Z',
+          viewCount: String((idx + 1) * 18400),
+          url: `https://www.youtube.com/watch?v=resp_${idx + 1}`,
+        })),
+      }),
+    });
+  });
+
   await page.goto('/');
   await page.fill('#topic', 'ଓଡ଼ିଆ monsoon short film trailer 🎬 about last evening train');
   await page.selectOption('#language', 'Odia');
@@ -530,6 +713,28 @@ test('responsive screenshots & overflow audit at 320, 768, 1440 in light and dar
     'opacity',
     '1'
   );
+
+  // Populate Thumbnail Studio with a film-frame test pattern & load 3 mocked market rows
+  const sampleStill = await page.evaluate(() => {
+    const c = document.createElement('canvas');
+    c.width = 1280;
+    c.height = 720;
+    const ctx = c.getContext('2d')!;
+    ctx.fillStyle = '#1E2430';
+    ctx.fillRect(0, 0, 1280, 720);
+    ctx.fillStyle = '#3B485F';
+    ctx.fillRect(100, 100, 1080, 520);
+    ctx.fillStyle = '#B88A00';
+    ctx.fillRect(180, 320, 260, 240);
+    return c.toDataURL('image/png').split(',')[1];
+  });
+  await page.setInputFiles('#thumb-file-input', {
+    name: 'frame.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(sampleStill, 'base64'),
+  });
+  await page.click('#market-search-btn');
+  await expect(page.locator('#market-list .market-item')).toHaveCount(3);
   await page.waitForTimeout(240);
 
   const viewports = [

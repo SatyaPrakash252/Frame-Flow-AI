@@ -1342,6 +1342,10 @@ textarea {
   gap: var(--space-1);
 }
 
+.thumb-export-bar .btn-action {
+  width: 100%;
+}
+
 .position-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1422,6 +1426,11 @@ textarea {
   border: 1.5px solid var(--rule-strong);
   border-radius: var(--radius);
   cursor: pointer;
+}
+
+.swatch-btn[aria-pressed='true'] {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
 }
 
 .swatch-paper {
