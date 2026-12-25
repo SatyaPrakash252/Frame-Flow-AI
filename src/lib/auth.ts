@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { AppError } from './errors';
 
 export const DEFAULT_MAX_BODY_BYTES = 32 * 1024;
+export const PHASE2_MAX_BODY_BYTES = 1_600_000;
 
 function sha256Digest(value: string): Buffer {
   return createHash('sha256').update(value, 'utf8').digest();

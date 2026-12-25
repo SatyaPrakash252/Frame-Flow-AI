@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   calculateWeightedTagsLength,
   countWords,
+  detectImageMagicMime,
   findConstraintIssues,
+  GenerateRequestSchema,
+  mergeRepairedSection,
   repairPackageWithWarnings,
   SlateInputSchema,
   type GeminiRawPackage,
@@ -159,5 +162,121 @@ describe('findConstraintIssues and repairPackageWithWarnings', () => {
     } catch (err) {
       expect((err as AppError).code).toBe('UPSTREAM');
     }
+  });
+});
+
+describe('Phase 2 schemas, cover art magic bytes, and section merge', () => {
+  it('validates JPEG, PNG, and WebP magic bytes and rejects spoofed or oversized cover art', () => {
+    const pngBytes = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]);
+    const jpgBytes = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0x00]);
+    const webpBytes = Uint8Array.from([
+      0x52, 0x49, 0x46, 0x46, 0x24, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50,
+    ]);
+
+    expect(detectImageMagicMime(pngBytes)).toBe('image/png');
+    expect(detectImageMagicMime(jpgBytes)).toBe('image/jpeg');
+    expect(detectImageMagicMime(webpBytes)).toBe('image/webp');
+
+    const validReq = GenerateRequestSchema.safeParse({
+      topic: 'Monsoon song',
+      type: 'Song',
+      language: 'English',
+      tone: 'Emotional',
+      groundingText: 'Verse 1: Rain falls over the tracks',
+      secondLanguage: 'Odia',
+      coverArt: {
+        mimeType: 'image/png',
+        data: Buffer.from(pngBytes).toString('base64'),
+      },
+    });
+    expect(validReq.success).toBe(true);
+
+    // Spoofed MIME type (PNG bytes claimed as image/jpeg)
+    const spoofedReq = GenerateRequestSchema.safeParse({
+      topic: 'Monsoon song',
+      type: 'Song',
+      language: 'English',
+      tone: 'Emotional',
+      coverArt: {
+        mimeType: 'image/jpeg',
+        data: Buffer.from(pngBytes).toString('base64'),
+      },
+    });
+    expect(spoofedReq.success).toBe(false);
+
+    // Oversized image (>= 1 MB)
+    const big = new Uint8Array(1_048_576);
+    big.set(jpgBytes);
+    const oversizedReq = GenerateRequestSchema.safeParse({
+      topic: 'Monsoon song',
+      type: 'Song',
+      language: 'English',
+      tone: 'Emotional',
+      coverArt: {
+        mimeType: 'image/jpeg',
+        data: Buffer.from(big).toString('base64'),
+      },
+    });
+    expect(oversizedReq.success).toBe(false);
+  });
+
+  it('validates groundingText bounds, distinct secondLanguage, and section/refine modes', () => {
+    expect(
+      GenerateRequestSchema.safeParse({
+        topic: 'Test',
+        type: 'Song',
+        language: 'Hindi',
+        tone: 'Emotional',
+        groundingText: 'a'.repeat(4001),
+      }).success
+    ).toBe(false);
+
+    expect(
+      GenerateRequestSchema.safeParse({
+        topic: 'Test',
+        type: 'Song',
+        language: 'Hindi',
+        tone: 'Emotional',
+        secondLanguage: 'Hindi',
+      }).success
+    ).toBe(false);
+
+    expect(
+      GenerateRequestSchema.safeParse({
+        topic: 'Test',
+        type: 'Song',
+        language: 'English',
+        tone: 'Emotional',
+        mode: 'regenerate_section',
+        section: 'hashtags',
+      }).success
+    ).toBe(false);
+
+    expect(
+      GenerateRequestSchema.safeParse({
+        topic: 'Test',
+        type: 'Song',
+        language: 'English',
+        tone: 'Emotional',
+        mode: 'refine',
+        refineInstruction: '   ',
+        currentPackage: repairPackageWithWarnings(makeValidRawPackage()),
+      }).success
+    ).toBe(false);
+  });
+
+  it('merges a single regenerated section without touching other sections', () => {
+    const base = repairPackageWithWarnings(makeValidRawPackage());
+    const merged = mergeRepairedSection(base, 'hashtags', {
+      hashtags: Array.from({ length: 14 }, (_, i) => `FreshTag${i + 1}`),
+    });
+
+    expect(merged.titles).toEqual(base.titles);
+    expect(merged.description).toEqual(base.description);
+    expect(merged.tags).toEqual(base.tags);
+    expect(merged.thumbnail).toEqual(base.thumbnail);
+    expect(merged.hashtags).toHaveLength(12);
+    expect(merged.hashtags[0]).toBe('#FreshTag1');
+    expect(merged.warnings?.hashtags).toContain('dropped 2 extra');
   });
 });

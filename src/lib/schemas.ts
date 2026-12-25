@@ -5,9 +5,16 @@ import { AppError } from './errors';
 export const RELEASE_TYPES = ['Song', 'Short film', 'Trailer'] as const;
 export const LANGUAGES = ['English', 'Hindi', 'Hinglish', 'Odia'] as const;
 export const TONES = ['Cinematic', 'Emotional', 'Playful', 'Mysterious'] as const;
+export const SECTION_KEYS = ['titles', 'description', 'hashtags', 'tags', 'thumbnail'] as const;
+export const GENERATE_MODES = ['full', 'regenerate_section', 'refine'] as const;
+export const ALLOWED_IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 
 export const MAX_TOPIC_LENGTH = 500;
+export const MAX_GROUNDING_LENGTH = 4000;
+export const MAX_REFINE_LENGTH = 160;
+export const MAX_COVER_ART_BYTES = 1_048_576;
 export const MAX_TITLE_VISIBLE_LENGTH = 70;
+export const MAX_TITLE_HARD_LENGTH = 100;
 export const EXPECTED_TITLE_COUNT = 5;
 export const MIN_DESCRIPTION_WORDS = 80;
 export const MAX_DESCRIPTION_WORDS = 150;
@@ -19,6 +26,96 @@ export const MAX_OVERLAY_WORDS = 5;
 export type ReleaseType = (typeof RELEASE_TYPES)[number];
 export type Language = (typeof LANGUAGES)[number];
 export type Tone = (typeof TONES)[number];
+export type SectionKey = (typeof SECTION_KEYS)[number];
+export type GenerateMode = (typeof GENERATE_MODES)[number];
+export type AllowedImageMimeType = (typeof ALLOWED_IMAGE_MIME_TYPES)[number];
+
+/** Decodes strict base64 text into bytes, returning null on invalid formatting. */
+export function decodeBase64Bytes(base64: string): Uint8Array | null {
+  const cleaned = base64.replace(/\s+/g, '');
+  if (!cleaned || cleaned.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(cleaned)) {
+    return null;
+  }
+  try {
+    if (typeof Buffer !== 'undefined') {
+      return new Uint8Array(Buffer.from(cleaned, 'base64'));
+    }
+    const bin = atob(cleaned);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i += 1) {
+      out[i] = bin.charCodeAt(i);
+    }
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+/** Verifies magic bytes of decoded image buffers against supported raster types. */
+export function detectImageMagicMime(bytes: Uint8Array): AllowedImageMimeType | null {
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return 'image/jpeg';
+  }
+  if (
+    bytes.length >= 8 &&
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47 &&
+    bytes[4] === 0x0d &&
+    bytes[5] === 0x0a &&
+    bytes[6] === 0x1a &&
+    bytes[7] === 0x0a
+  ) {
+    return 'image/png';
+  }
+  if (
+    bytes.length >= 12 &&
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  ) {
+    return 'image/webp';
+  }
+  return null;
+}
+
+export const CoverArtSchema = z
+  .object({
+    mimeType: z.enum(ALLOWED_IMAGE_MIME_TYPES),
+    data: z.string().min(1, 'Cover art payload is empty.'),
+  })
+  .superRefine((val, ctx) => {
+    const bytes = decodeBase64Bytes(val.data);
+    if (!bytes || bytes.byteLength === 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Cover art must be valid base64 image data.',
+      });
+      return;
+    }
+    if (bytes.byteLength >= MAX_COVER_ART_BYTES) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Cover art must be under 1 MB.',
+      });
+      return;
+    }
+    const detected = detectImageMagicMime(bytes);
+    if (!detected || detected !== val.mimeType) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Cover art bytes do not match a valid JPEG, PNG, or WebP image.',
+      });
+    }
+  });
+
+export type CoverArtInput = z.infer<typeof CoverArtSchema>;
 
 export const SlateInputSchema = z.object({
   topic: z
@@ -33,9 +130,27 @@ export const SlateInputSchema = z.object({
 
 export type SlateInput = z.infer<typeof SlateInputSchema>;
 
+export const SlateHistoryInputSchema = SlateInputSchema.extend({
+  groundingText: z
+    .string()
+    .trim()
+    .max(MAX_GROUNDING_LENGTH, 'Grounding text must be 4000 characters or fewer.')
+    .optional(),
+  secondLanguage: z.enum(LANGUAGES).optional(),
+}).strict();
+
+export type SlateHistoryInput = z.infer<typeof SlateHistoryInputSchema>;
+
 export const GeminiTitleSchema = z.object({
-  hook: z.string().describe('Short distinct named hook style, e.g. Curiosity, Story, Contrast, Direct, Question.'),
+  hook: z
+    .string()
+    .describe('Short distinct named hook style, e.g. Curiosity, Story, Contrast, Direct, Question.'),
   text: z.string().describe('YouTube title text of at most 70 characters, no < or > characters.'),
+});
+
+export const GeminiThumbnailSchema = z.object({
+  concept: z.string().describe('Concrete visual composition for the video thumbnail.'),
+  overlayText: z.string().describe('Thumbnail overlay text of 5 words or fewer.'),
 });
 
 export const GeminiPackageJsonSchema = z.object({
@@ -51,13 +166,18 @@ export const GeminiPackageJsonSchema = z.object({
     .describe(
       'YouTube search tags whose comma-joined total plus 2 extra characters per tag with spaces is at most 500 characters.'
     ),
-  thumbnail: z.object({
-    concept: z.string().describe('Concrete visual composition for the video thumbnail.'),
-    overlayText: z.string().describe('Thumbnail overlay text of 5 words or fewer.'),
-  }),
+  thumbnail: GeminiThumbnailSchema,
 });
 
 export type GeminiRawPackage = z.infer<typeof GeminiPackageJsonSchema>;
+
+export const GeminiSectionSchemas = {
+  titles: z.object({ titles: GeminiPackageJsonSchema.shape.titles }),
+  description: z.object({ description: GeminiPackageJsonSchema.shape.description }),
+  hashtags: z.object({ hashtags: GeminiPackageJsonSchema.shape.hashtags }),
+  tags: z.object({ tags: GeminiPackageJsonSchema.shape.tags }),
+  thumbnail: z.object({ thumbnail: GeminiThumbnailSchema }),
+} as const;
 
 export const TitleItemSchema = z.object({
   hook: z.string().min(1),
@@ -92,8 +212,79 @@ export const PackageContentSchema = z.object({
 
 export type PackageContent = z.infer<typeof PackageContentSchema>;
 
+export const GenerateRequestSchema = SlateInputSchema.extend({
+  groundingText: z
+    .string()
+    .trim()
+    .max(MAX_GROUNDING_LENGTH, 'Grounding text must be 4000 characters or fewer.')
+    .optional(),
+  coverArt: CoverArtSchema.optional(),
+  secondLanguage: z.enum(LANGUAGES).optional(),
+  mode: z.enum(GENERATE_MODES).default('full'),
+  section: z.enum(SECTION_KEYS).optional(),
+  refineInstruction: z
+    .string()
+    .trim()
+    .max(MAX_REFINE_LENGTH, 'Refinement instruction must be 160 characters or fewer.')
+    .optional(),
+  currentPackage: PackageContentSchema.optional(),
+  secondaryCurrentPackage: PackageContentSchema.optional(),
+  target: z.enum(['primary', 'secondary']).default('primary'),
+}).superRefine((val, ctx) => {
+  if (val.secondLanguage && val.secondLanguage === val.language) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: 'Choose a second language different from the primary language.',
+    });
+  }
+  if (val.mode === 'regenerate_section') {
+    if (!val.section) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Choose which section to regenerate.',
+      });
+    }
+    const targetPkg = val.target === 'secondary' ? val.secondaryCurrentPackage : val.currentPackage;
+    if (!targetPkg) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Generate a package before regenerating a single section.',
+      });
+    }
+  }
+  if (val.mode === 'refine') {
+    if (!val.refineInstruction || val.refineInstruction.trim().length === 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Enter a short refinement instruction.',
+      });
+    }
+    const targetPkg = val.target === 'secondary' ? val.secondaryCurrentPackage : val.currentPackage;
+    if (!targetPkg) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Generate a package before refining it.',
+      });
+    }
+  }
+  if (val.target === 'secondary' && !val.secondLanguage) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: 'Select a second language when updating the secondary package.',
+    });
+  }
+});
+
+export type GenerateRequest = z.infer<typeof GenerateRequestSchema>;
+
+export const SecondaryPackageSchema = z.object({
+  language: z.enum(LANGUAGES),
+  package: PackageContentSchema,
+});
+
 export const GenerateResponseSchema = z.object({
   primary: PackageContentSchema,
+  secondary: SecondaryPackageSchema.optional(),
   model: z.string().min(1),
 });
 
@@ -194,96 +385,53 @@ function deduplicateTags(rawTags: readonly string[]): string[] {
   return result;
 }
 
-/**
- * Checks whether raw Gemini output meets all ideal count and character constraints
- * before deciding whether to run the single corrective retry.
- */
-export function findConstraintIssues(raw: GeminiRawPackage): string[] {
-  const issues: string[] = [];
-
-  const titles = cleanTitles(raw.titles);
-  if (titles.length !== EXPECTED_TITLE_COUNT) {
-    issues.push(`Expected ${EXPECTED_TITLE_COUNT} non-empty titles, got ${titles.length}.`);
-  }
-  for (const t of titles) {
-    if (t.warning) {
-      issues.push(`Title "${t.text}": ${t.warning}`);
-    }
-  }
-
-  const description = stripAngleBrackets(raw.description).trim();
-  const descWords = countWords(description);
-  if (descWords < MIN_DESCRIPTION_WORDS || descWords > MAX_DESCRIPTION_WORDS) {
-    issues.push(
-      `Description must be ${MIN_DESCRIPTION_WORDS}-${MAX_DESCRIPTION_WORDS} words, got ${descWords}.`
-    );
-  }
-
-  const hashtags = deduplicateHashtags(raw.hashtags);
-  if (hashtags.length < MIN_HASHTAGS || hashtags.length > MAX_HASHTAGS) {
-    issues.push(`Hashtags must contain ${MIN_HASHTAGS}-${MAX_HASHTAGS} unique tags, got ${hashtags.length}.`);
-  }
-
-  const tags = deduplicateTags(raw.tags);
-  const weightedLen = calculateWeightedTagsLength(tags);
-  if (tags.length === 0) {
-    issues.push('At least one search tag is required.');
-  } else if (weightedLen > MAX_TAG_WEIGHTED_CHARS) {
-    issues.push(
-      `Search tags total ${weightedLen} weighted characters, exceeding ${MAX_TAG_WEIGHTED_CHARS}.`
-    );
-  }
-
-  const overlayWords = countWords(stripAngleBrackets(raw.thumbnail.overlayText));
-  if (overlayWords === 0 || overlayWords > MAX_OVERLAY_WORDS) {
-    issues.push(`Thumbnail overlay text must be 1-${MAX_OVERLAY_WORDS} words, got ${overlayWords}.`);
-  }
-
-  return issues;
-}
-
-/**
- * Safely repairs parsed Gemini output when counts exceed bounds (dropping extra
- * hashtags/tags, stripping < and >) and attaches clear warnings on affected items.
- * Throws UPSTREAM only if a required section is missing or empty after sanitization.
- */
-export function repairPackageWithWarnings(raw: GeminiRawPackage): PackageContent {
-  const warnings: SectionWarnings = {};
-
-  const allTitles = cleanTitles(raw.titles);
+function repairTitlesSection(rawTitles: GeminiRawPackage['titles']) {
+  const allTitles = cleanTitles(rawTitles);
   if (allTitles.length === 0) {
     throw new AppError('UPSTREAM', 'The AI service omitted titles. Try generating again.');
   }
+  let warning: string | undefined;
   let titles = allTitles;
   if (allTitles.length > EXPECTED_TITLE_COUNT) {
     titles = allTitles.slice(0, EXPECTED_TITLE_COUNT);
-    warnings.titles = `Kept ${EXPECTED_TITLE_COUNT} titles (dropped ${allTitles.length - EXPECTED_TITLE_COUNT} extra).`;
+    warning = `Kept ${EXPECTED_TITLE_COUNT} titles (dropped ${allTitles.length - EXPECTED_TITLE_COUNT} extra).`;
   } else if (allTitles.length < EXPECTED_TITLE_COUNT) {
-    warnings.titles = `Generated ${allTitles.length} titles (target ${EXPECTED_TITLE_COUNT}).`;
+    warning = `Generated ${allTitles.length} titles (target ${EXPECTED_TITLE_COUNT}).`;
   }
+  return { titles, warning };
+}
 
-  const description = stripAngleBrackets(raw.description).trim();
+function repairDescriptionSection(rawDescription: string) {
+  const description = stripAngleBrackets(rawDescription).trim();
   if (!description) {
     throw new AppError('UPSTREAM', 'The AI service omitted the description. Try generating again.');
   }
   const descWords = countWords(description);
-  if (descWords < MIN_DESCRIPTION_WORDS || descWords > MAX_DESCRIPTION_WORDS) {
-    warnings.description = `Description is ${descWords} words (target ${MIN_DESCRIPTION_WORDS}-${MAX_DESCRIPTION_WORDS}).`;
-  }
+  const warning =
+    descWords < MIN_DESCRIPTION_WORDS || descWords > MAX_DESCRIPTION_WORDS
+      ? `Description is ${descWords} words (target ${MIN_DESCRIPTION_WORDS}-${MAX_DESCRIPTION_WORDS}).`
+      : undefined;
+  return { description, warning };
+}
 
-  const allHashtags = deduplicateHashtags(raw.hashtags);
+function repairHashtagsSection(rawHashtags: readonly string[]) {
+  const allHashtags = deduplicateHashtags(rawHashtags);
   if (allHashtags.length === 0) {
     throw new AppError('UPSTREAM', 'The AI service omitted hashtags. Try generating again.');
   }
+  let warning: string | undefined;
   let hashtags = allHashtags;
   if (allHashtags.length > MAX_HASHTAGS) {
     hashtags = allHashtags.slice(0, MAX_HASHTAGS);
-    warnings.hashtags = `Kept top ${MAX_HASHTAGS} hashtags (dropped ${allHashtags.length - MAX_HASHTAGS} extra).`;
+    warning = `Kept top ${MAX_HASHTAGS} hashtags (dropped ${allHashtags.length - MAX_HASHTAGS} extra).`;
   } else if (allHashtags.length < MIN_HASHTAGS) {
-    warnings.hashtags = `Generated ${allHashtags.length} hashtags (target ${MIN_HASHTAGS}-${MAX_HASHTAGS}).`;
+    warning = `Generated ${allHashtags.length} hashtags (target ${MIN_HASHTAGS}-${MAX_HASHTAGS}).`;
   }
+  return { hashtags, warning };
+}
 
-  const allTags = deduplicateTags(raw.tags);
+function repairTagsSection(rawTags: readonly string[]) {
+  const allTags = deduplicateTags(rawTags);
   if (allTags.length === 0) {
     throw new AppError('UPSTREAM', 'The AI service omitted search tags. Try generating again.');
   }
@@ -300,34 +448,188 @@ export function repairPackageWithWarnings(raw: GeminiRawPackage): PackageContent
   if (keptTags.length === 0) {
     throw new AppError('UPSTREAM', 'No search tags fit within the 500-character YouTube limit.');
   }
-  if (droppedTagCount > 0) {
-    warnings.tags = `Kept ${keptTags.length} tags within ${MAX_TAG_WEIGHTED_CHARS} weighted chars (dropped ${droppedTagCount} extra).`;
-  }
+  const warning =
+    droppedTagCount > 0
+      ? `Kept ${keptTags.length} tags within ${MAX_TAG_WEIGHTED_CHARS} weighted chars (dropped ${droppedTagCount} extra).`
+      : undefined;
+  return { tags: keptTags, warning };
+}
 
-  const concept = stripAngleBrackets(raw.thumbnail.concept).trim();
-  const overlayText = stripAngleBrackets(raw.thumbnail.overlayText).replace(/\s+/g, ' ').trim();
+function repairThumbnailSection(rawThumbnail: GeminiRawPackage['thumbnail']) {
+  const concept = stripAngleBrackets(rawThumbnail.concept).trim();
+  const overlayText = stripAngleBrackets(rawThumbnail.overlayText).replace(/\s+/g, ' ').trim();
   if (!concept || !overlayText) {
     throw new AppError('UPSTREAM', 'The AI service omitted the thumbnail concept. Try generating again.');
   }
   const overlayWords = countWords(overlayText);
-  let thumbWarning: string | undefined;
-  if (overlayWords > MAX_OVERLAY_WORDS) {
-    thumbWarning = `Overlay text is ${overlayWords} words (target ${MAX_OVERLAY_WORDS} or fewer).`;
-    warnings.thumbnail = thumbWarning;
+  const warning =
+    overlayWords > MAX_OVERLAY_WORDS
+      ? `Overlay text is ${overlayWords} words (target ${MAX_OVERLAY_WORDS} or fewer).`
+      : undefined;
+  return {
+    thumbnail: {
+      concept,
+      overlayText,
+      ...(warning ? { warning } : {}),
+    },
+    warning,
+  };
+}
+
+/** Finds soft constraint issues across a single section or the whole raw package. */
+export function findSectionConstraintIssues(
+  section: SectionKey,
+  raw: Partial<GeminiRawPackage>
+): string[] {
+  const issues: string[] = [];
+
+  if (section === 'titles') {
+    const titles = cleanTitles(raw.titles ?? []);
+    if (titles.length !== EXPECTED_TITLE_COUNT) {
+      issues.push(`Expected ${EXPECTED_TITLE_COUNT} non-empty titles, got ${titles.length}.`);
+    }
+    for (const t of titles) {
+      if (t.warning) {
+        issues.push(`Title "${t.text}": ${t.warning}`);
+      }
+    }
   }
+
+  if (section === 'description') {
+    const description = stripAngleBrackets(raw.description ?? '').trim();
+    const descWords = countWords(description);
+    if (descWords < MIN_DESCRIPTION_WORDS || descWords > MAX_DESCRIPTION_WORDS) {
+      issues.push(
+        `Description must be ${MIN_DESCRIPTION_WORDS}-${MAX_DESCRIPTION_WORDS} words, got ${descWords}.`
+      );
+    }
+  }
+
+  if (section === 'hashtags') {
+    const hashtags = deduplicateHashtags(raw.hashtags ?? []);
+    if (hashtags.length < MIN_HASHTAGS || hashtags.length > MAX_HASHTAGS) {
+      issues.push(
+        `Hashtags must contain ${MIN_HASHTAGS}-${MAX_HASHTAGS} unique tags, got ${hashtags.length}.`
+      );
+    }
+  }
+
+  if (section === 'tags') {
+    const tags = deduplicateTags(raw.tags ?? []);
+    const weightedLen = calculateWeightedTagsLength(tags);
+    if (tags.length === 0) {
+      issues.push('At least one search tag is required.');
+    } else if (weightedLen > MAX_TAG_WEIGHTED_CHARS) {
+      issues.push(
+        `Search tags total ${weightedLen} weighted characters, exceeding ${MAX_TAG_WEIGHTED_CHARS}.`
+      );
+    }
+  }
+
+  if (section === 'thumbnail') {
+    const overlayWords = countWords(stripAngleBrackets(raw.thumbnail?.overlayText ?? ''));
+    if (overlayWords === 0 || overlayWords > MAX_OVERLAY_WORDS) {
+      issues.push(
+        `Thumbnail overlay text must be 1-${MAX_OVERLAY_WORDS} words, got ${overlayWords}.`
+      );
+    }
+  }
+
+  return issues;
+}
+
+/**
+ * Checks whether raw Gemini output meets all ideal count and character constraints
+ * before deciding whether to run the single corrective retry.
+ */
+export function findConstraintIssues(raw: GeminiRawPackage): string[] {
+  return SECTION_KEYS.flatMap((section) => findSectionConstraintIssues(section, raw));
+}
+
+/**
+ * Safely repairs parsed Gemini output when counts exceed bounds (dropping extra
+ * hashtags/tags, stripping < and >) and attaches clear warnings on affected items.
+ */
+export function repairPackageWithWarnings(raw: GeminiRawPackage): PackageContent {
+  const warnings: SectionWarnings = {};
+  const titleRes = repairTitlesSection(raw.titles);
+  const descRes = repairDescriptionSection(raw.description);
+  const hashRes = repairHashtagsSection(raw.hashtags);
+  const tagRes = repairTagsSection(raw.tags);
+  const thumbRes = repairThumbnailSection(raw.thumbnail);
+
+  if (titleRes.warning) warnings.titles = titleRes.warning;
+  if (descRes.warning) warnings.description = descRes.warning;
+  if (hashRes.warning) warnings.hashtags = hashRes.warning;
+  if (tagRes.warning) warnings.tags = tagRes.warning;
+  if (thumbRes.warning) warnings.thumbnail = thumbRes.warning;
 
   const hasSectionWarnings = Object.keys(warnings).length > 0;
 
   return {
-    titles,
-    description,
-    hashtags,
-    tags: keptTags,
-    thumbnail: {
-      concept,
-      overlayText,
-      ...(thumbWarning ? { warning: thumbWarning } : {}),
-    },
+    titles: titleRes.titles,
+    description: descRes.description,
+    hashtags: hashRes.hashtags,
+    tags: tagRes.tags,
+    thumbnail: thumbRes.thumbnail,
     ...(hasSectionWarnings ? { warnings } : {}),
   };
+}
+
+/** Repairs one regenerated/refined section and merges it without touching other sections. */
+export function mergeRepairedSection(
+  base: PackageContent,
+  section: SectionKey,
+  rawSection: Partial<GeminiRawPackage>
+): PackageContent {
+  const nextWarnings: SectionWarnings = { ...(base.warnings ?? {}) };
+  let next: PackageContent = { ...base };
+
+  if (section === 'titles') {
+    if (!rawSection.titles) {
+      throw new AppError('UPSTREAM', 'The AI service omitted titles. Try again.');
+    }
+    const res = repairTitlesSection(rawSection.titles);
+    next = { ...next, titles: res.titles };
+    if (res.warning) nextWarnings.titles = res.warning;
+    else delete nextWarnings.titles;
+  } else if (section === 'description') {
+    if (typeof rawSection.description !== 'string') {
+      throw new AppError('UPSTREAM', 'The AI service omitted the description. Try again.');
+    }
+    const res = repairDescriptionSection(rawSection.description);
+    next = { ...next, description: res.description };
+    if (res.warning) nextWarnings.description = res.warning;
+    else delete nextWarnings.description;
+  } else if (section === 'hashtags') {
+    if (!rawSection.hashtags) {
+      throw new AppError('UPSTREAM', 'The AI service omitted hashtags. Try again.');
+    }
+    const res = repairHashtagsSection(rawSection.hashtags);
+    next = { ...next, hashtags: res.hashtags };
+    if (res.warning) nextWarnings.hashtags = res.warning;
+    else delete nextWarnings.hashtags;
+  } else if (section === 'tags') {
+    if (!rawSection.tags) {
+      throw new AppError('UPSTREAM', 'The AI service omitted search tags. Try again.');
+    }
+    const res = repairTagsSection(rawSection.tags);
+    next = { ...next, tags: res.tags };
+    if (res.warning) nextWarnings.tags = res.warning;
+    else delete nextWarnings.tags;
+  } else if (section === 'thumbnail') {
+    if (!rawSection.thumbnail) {
+      throw new AppError('UPSTREAM', 'The AI service omitted the thumbnail concept. Try again.');
+    }
+    const res = repairThumbnailSection(rawSection.thumbnail);
+    next = { ...next, thumbnail: res.thumbnail };
+    if (res.warning) nextWarnings.thumbnail = res.warning;
+    else delete nextWarnings.thumbnail;
+  }
+
+  if (Object.keys(nextWarnings).length > 0) {
+    return { ...next, warnings: nextWarnings };
+  }
+  const { warnings: _removed, ...withoutWarnings } = next;
+  return withoutWarnings;
 }
