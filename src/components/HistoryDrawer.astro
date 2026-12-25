@@ -14,6 +14,25 @@
     <h2 id="history-title" class="drawer-title">Saved takes</h2>
     <button id="history-close-btn" type="button" class="btn-quiet">Close</button>
   </div>
+  <div class="drawer-toolbar">
+    <label class="sr-only" for="history-search">Search history</label>
+    <input
+      id="history-search"
+      type="search"
+      class="input-control"
+      placeholder="Search topic, title, language, tag..."
+    />
+    <div class="drawer-toolbar-actions">
+      <button id="history-export-btn" type="button" class="btn-quiet btn-small">Export JSON</button>
+      <label class="btn-quiet btn-small file-btn-label" for="history-import-input">
+        Import JSON
+        <input id="history-import-input" type="file" accept="application/json,.json" class="sr-only" />
+      </label>
+      <button id="history-clear-btn" type="button" class="btn-quiet btn-small">Clear all</button>
+      <button id="history-clear-cancel-btn" type="button" class="btn-quiet btn-small" hidden>Cancel</button>
+    </div>
+    <p id="history-import-error" class="field-error" hidden></p>
+  </div>
   <p id="history-notice" class="drawer-notice" hidden></p>
   <div class="drawer-body">
     <p id="history-empty" class="history-empty">

@@ -1,5 +1,11 @@
 ---
-import { LANGUAGES, MAX_TOPIC_LENGTH, RELEASE_TYPES, TONES } from '../lib/schemas';
+import {
+  LANGUAGES,
+  MAX_GROUNDING_LENGTH,
+  MAX_TOPIC_LENGTH,
+  RELEASE_TYPES,
+  TONES,
+} from '../lib/schemas';
 
 interface Props {
   studioKeyRequired: boolean;
@@ -68,6 +74,94 @@ const { studioKeyRequired } = Astro.props;
         </select>
       </div>
     </div>
+
+    <div class="field">
+      <label class="field-label" for="second-language">Second language (side by side)</label>
+      <select id="second-language" name="secondLanguage" class="select-control">
+        <option value="">None</option>
+        {LANGUAGES.map((lang) => <option value={lang}>{lang}</option>)}
+      </select>
+    </div>
+
+    <details id="grounding-disclosure" class="slate-disclosure">
+      <summary class="disclosure-summary">
+        <span>Ground it (lyrics, script, cover art)</span>
+        <span id="grounding-summary-meta" class="counter">Optional</span>
+      </summary>
+      <div class="disclosure-body">
+        <div class="field">
+          <div class="field-row-header">
+            <label class="field-label" for="grounding-text">Lyrics, script, or synopsis</label>
+            <span id="grounding-counter" class="counter">0 / {MAX_GROUNDING_LENGTH}</span>
+          </div>
+          <textarea
+            id="grounding-text"
+            name="groundingText"
+            class="textarea-control textarea-grounding"
+            rows="4"
+            aria-describedby="grounding-error"
+            placeholder="Paste lyrics, scene beat, or synopsis (up to 4000 characters)..."
+          ></textarea>
+          <p id="grounding-error" class="field-error" hidden></p>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="cover-art-input">Cover art (resized to max 1024px, under 1 MB)</label>
+          <input
+            id="cover-art-input"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            class="file-control"
+          />
+          <p id="cover-art-error" class="field-error" hidden></p>
+          <div id="cover-art-preview-wrap" class="cover-preview-wrap" hidden>
+            <img id="cover-art-preview" class="cover-preview-img" alt="Resized cover art preview" />
+            <div class="cover-preview-info">
+              <span id="cover-art-meta" class="counter"></span>
+              <button id="cover-art-clear-btn" type="button" class="btn-quiet btn-small">Remove</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </details>
+
+    <details id="footer-disclosure" class="slate-disclosure">
+      <summary class="disclosure-summary">
+        <span>Studio footer (credits &amp; links)</span>
+        <span id="footer-summary-meta" class="counter">Saved locally</span>
+      </summary>
+      <div class="disclosure-body">
+        <label class="checkbox-row" for="footer-enabled">
+          <input id="footer-enabled" type="checkbox" checked />
+          <span>Append footer to description &amp; exports</span>
+        </label>
+
+        <div class="field">
+          <label class="field-label" for="footer-credits">Studio credits</label>
+          <textarea
+            id="footer-credits"
+            class="textarea-control textarea-compact"
+            rows="2"
+            placeholder="Music by..., Directed by..."
+          ></textarea>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="footer-links">Links</label>
+          <textarea
+            id="footer-links"
+            class="textarea-control textarea-compact"
+            rows="2"
+            placeholder="Spotify / Bandcamp / Instagram links..."
+          ></textarea>
+        </div>
+
+        <div class="footer-live-limits" id="footer-live-limits">
+          <span id="footer-bytes-meta" class="counter">0 / 5000 bytes</span>
+          <span id="footer-hashtags-meta" class="counter">0 / 60 hashtags</span>
+        </div>
+      </div>
+    </details>
 
     <div id="studio-key-group" class="field" hidden={!studioKeyRequired}>
       <label class="field-label" for="studio-key">Studio key</label>
