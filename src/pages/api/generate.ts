@@ -1,8 +1,8 @@
 import type { APIRoute } from 'astro';
-import { readJsonBodyWithLimit, verifyStudioKey } from '../../lib/auth';
+import { PHASE2_MAX_BODY_BYTES, readJsonBodyWithLimit, verifyStudioKey } from '../../lib/auth';
 import { AppError, jsonErrorResponse } from '../../lib/errors';
 import { generatePackage } from '../../lib/gemini';
-import { SlateInputSchema } from '../../lib/schemas';
+import { GenerateRequestSchema } from '../../lib/schemas';
 
 export interface GenerateHandlerDeps {
   env?: Record<string, string | undefined>;
@@ -25,7 +25,7 @@ export async function handleGeneratePost(
 
   let body: unknown;
   try {
-    body = await readJsonBodyWithLimit(request);
+    body = await readJsonBodyWithLimit(request, PHASE2_MAX_BODY_BYTES);
   } catch (err) {
     if (err instanceof AppError) {
       return jsonErrorResponse(err.code, err.message, err.status);
@@ -33,7 +33,7 @@ export async function handleGeneratePost(
     return jsonErrorResponse('BAD_INPUT', 'Send a valid JSON request body.');
   }
 
-  const parsed = SlateInputSchema.safeParse(body);
+  const parsed = GenerateRequestSchema.safeParse(body);
   if (!parsed.success) {
     const firstMessage = parsed.error.issues[0]?.message ?? 'Check your inputs and try again.';
     return jsonErrorResponse('BAD_INPUT', firstMessage);

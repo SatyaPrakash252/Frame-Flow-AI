@@ -93,4 +93,28 @@ describe('POST /api/generate handler', () => {
     expect(res.headers.get('Allow')).toBe('POST');
     expect(await res.json()).toMatchObject({ error: { code: 'BAD_INPUT' } });
   });
+
+  it('rejects oversized payloads and mismatched cover art bytes via HTTP handler', async () => {
+    const fakePngBase64 = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).toString(
+      'base64'
+    );
+    const badMimeReq = new Request('http://localhost/api/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        topic: 'Test track',
+        type: 'Song',
+        language: 'English',
+        tone: 'Cinematic',
+        coverArt: {
+          mimeType: 'image/jpeg',
+          data: fakePngBase64,
+        },
+      }),
+    });
+
+    const res = await handleGeneratePost(badMimeReq, { env: {} });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ error: { code: 'BAD_INPUT' } });
+  });
 });

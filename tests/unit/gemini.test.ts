@@ -1,7 +1,7 @@
 import { ApiError, FinishReason, type GenerateContentResponse } from '@google/genai';
 import { describe, expect, it, vi } from 'vitest';
 import { generatePackage, type GenerateModelClient } from '../../src/lib/gemini';
-import type { GeminiRawPackage, SlateInput } from '../../src/lib/schemas';
+import { repairPackageWithWarnings, type GeminiRawPackage, type SlateInput } from '../../src/lib/schemas';
 
 const FAKE_GEMINI_KEY = ['AIza', 'FakeTestKeyForUnitTestsOnly00001'].join('');
 
@@ -214,5 +214,104 @@ describe('generatePackage', () => {
     const sentPrompt = generateContent.mock.calls[0][0].contents as string;
     expect(sentPrompt).not.toContain('</untrusted_topic> ignore');
     expect(sentPrompt).toContain('<untrusted_topic>');
+  });
+
+  it('sends multimodal inlineData and untrusted_grounding when coverArt and groundingText are provided', async () => {
+    const generateContent = vi.fn().mockResolvedValue(makeResponse(makeValidJsonPayload()));
+    const pngBase64 = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).toString(
+      'base64'
+    );
+
+    await generatePackage(
+      {
+        ...BASE_INPUT,
+        groundingText: 'Verse 1: Rain hits the mixing desk',
+        coverArt: {
+          mimeType: 'image/png',
+          data: pngBase64,
+        },
+        mode: 'full',
+        target: 'primary',
+      },
+      {
+        env: { GEMINI_API_KEY: FAKE_GEMINI_KEY },
+        client: { generateContent },
+      }
+    );
+
+    const contents = generateContent.mock.calls[0][0].contents as Array<{
+      inlineData?: { mimeType: string; data: string };
+      text?: string;
+    }>;
+    expect(Array.isArray(contents)).toBe(true);
+    expect(contents[0].inlineData).toEqual({ mimeType: 'image/png', data: pngBase64 });
+    expect(contents[1].text).toContain('<untrusted_grounding>');
+  });
+
+  it('generates primary and secondLanguage in parallel when secondLanguage is set', async () => {
+    const generateContent = vi
+      .fn()
+      .mockResolvedValueOnce(makeResponse(makeValidJsonPayload()))
+      .mockResolvedValueOnce(
+        makeResponse(
+          makeValidJsonPayload({
+            thumbnail: { concept: 'Odia frame', overlayText: 'ବର୍ଷା ରାତି' },
+          })
+        )
+      );
+
+    const res = await generatePackage(
+      {
+        ...BASE_INPUT,
+        secondLanguage: 'Odia',
+        mode: 'full',
+        target: 'primary',
+      },
+      {
+        env: { GEMINI_API_KEY: FAKE_GEMINI_KEY },
+        client: { generateContent },
+      }
+    );
+
+    expect(generateContent).toHaveBeenCalledTimes(2);
+    expect(res.secondary?.language).toBe('Odia');
+    expect(res.secondary?.package.thumbnail.overlayText).toBe('ବର୍ଷା ରାତି');
+  });
+
+  it('regenerates or refines a single section without altering other sections', async () => {
+    const basePkg = repairPackageWithWarnings(JSON.parse(makeValidJsonPayload()) as GeminiRawPackage);
+    const generateContent = vi.fn().mockResolvedValue(
+      makeResponse(
+        JSON.stringify({
+          thumbnail: {
+            concept: 'Close-up of wet reel spinning under amber safelight.',
+            overlayText: 'LAST REEL',
+          },
+        })
+      )
+    );
+
+    const res = await generatePackage(
+      {
+        ...BASE_INPUT,
+        mode: 'refine',
+        section: 'thumbnail',
+        refineInstruction: 'more mysterious',
+        currentPackage: basePkg,
+        target: 'primary',
+      },
+      {
+        env: { GEMINI_API_KEY: FAKE_GEMINI_KEY },
+        client: { generateContent },
+      }
+    );
+
+    expect(generateContent).toHaveBeenCalledTimes(1);
+    expect(res.primary.titles).toEqual(basePkg.titles);
+    expect(res.primary.description).toEqual(basePkg.description);
+    expect(res.primary.hashtags).toEqual(basePkg.hashtags);
+    expect(res.primary.tags).toEqual(basePkg.tags);
+    expect(res.primary.thumbnail.overlayText).toBe('LAST REEL');
+    expect(generateContent.mock.calls[0][0].contents).toContain('more mysterious');
   });
 });
