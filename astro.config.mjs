@@ -15,6 +15,9 @@ export default defineConfig({
   build: {
     inlineStylesheets: 'never',
   },
+  markdown: {
+    syntaxHighlight: false,
+  },
   security: {
     csp: true,
   },

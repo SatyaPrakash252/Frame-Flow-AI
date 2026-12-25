@@ -1,0 +1,24 @@
+---
+---
+
+<div id="history-backdrop" class="drawer-backdrop" hidden></div>
+<aside
+  id="history-drawer"
+  class="history-drawer"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="history-title"
+  hidden
+>
+  <div class="drawer-header">
+    <h2 id="history-title" class="drawer-title">Saved takes</h2>
+    <button id="history-close-btn" type="button" class="btn-quiet">Close</button>
+  </div>
+  <p id="history-notice" class="drawer-notice" hidden></p>
+  <div class="drawer-body">
+    <p id="history-empty" class="history-empty">
+      No takes saved yet. Generated packages appear here so you can reopen them without calling the API again.
+    </p>
+    <ul id="history-list" class="history-list"></ul>
+  </div>
+</aside>

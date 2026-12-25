@@ -1,0 +1,116 @@
+---
+---
+
+<section class="sheet-panel" aria-labelledby="sheet-heading">
+  <div class="sheet-header">
+    <div class="sheet-header-left">
+      <h2 id="sheet-heading" class="panel-heading">Contact sheet</h2>
+      <span id="result-model" class="model-meta" hidden></span>
+    </div>
+    <div class="sheet-header-actions">
+      <button id="copy-all-btn" type="button" class="btn-copy" hidden>Copy all</button>
+    </div>
+  </div>
+
+  <div id="live-status" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+  <div id="sheet-error" class="state-frame state-error" role="alert" hidden>
+    <p class="state-frame-title">
+      <span id="error-code" class="error-code"></span>
+      <span id="error-heading">Request stopped</span>
+    </p>
+    <p id="error-message" class="state-frame-body"></p>
+  </div>
+
+  <div id="sheet-loading" class="state-frame state-loading" aria-live="polite" hidden>
+    <p class="state-frame-title">Cutting takes</p>
+    <p class="state-frame-body">
+      Drafting 5 title hooks, description, hashtags, search tags, and thumbnail framing.
+    </p>
+    <div class="loading-bar" aria-hidden="true">
+      <div class="loading-bar-fill"></div>
+    </div>
+  </div>
+
+  <div id="sheet-empty" class="state-frame">
+    <p class="state-frame-title">Ready for a slate</p>
+    <p class="state-frame-body">
+      Fill the slate on the left and press Generate package to draft 5 title takes, an 80-150 word description, 10-12 hashtags, search tags within 500 characters, and thumbnail overlay copy.
+    </p>
+  </div>
+
+  <div id="sheet-results" class="sheet-results" hidden>
+    <article class="sheet-section" aria-labelledby="titles-heading">
+      <div class="section-bar">
+        <div class="section-title-group">
+          <h3 id="titles-heading" class="section-title">Title takes</h3>
+          <span id="titles-meta" class="section-meta"></span>
+        </div>
+        <button id="copy-chosen-title-btn" type="button" class="btn-copy">Copy chosen</button>
+      </div>
+      <p id="titles-warning" class="warning-banner" hidden></p>
+      <ul id="takes-list" class="takes-list" role="radiogroup" aria-label="Title takes"></ul>
+    </article>
+
+    <article class="sheet-section" aria-labelledby="description-heading">
+      <div class="section-bar">
+        <div class="section-title-group">
+          <h3 id="description-heading" class="section-title">Description</h3>
+          <span id="description-meta" class="section-meta"></span>
+        </div>
+        <button id="copy-description-btn" type="button" class="btn-copy">Copy</button>
+      </div>
+      <p id="description-warning" class="warning-banner" hidden></p>
+      <p id="description-body" class="description-body"></p>
+    </article>
+
+    <div class="tags-grid">
+      <article class="sheet-section" aria-labelledby="hashtags-heading">
+        <div class="section-bar">
+          <div class="section-title-group">
+            <h3 id="hashtags-heading" class="section-title">Hashtags</h3>
+            <span id="hashtags-meta" class="section-meta"></span>
+          </div>
+          <button id="copy-hashtags-btn" type="button" class="btn-copy">Copy</button>
+        </div>
+        <p id="hashtags-warning" class="warning-banner" hidden></p>
+        <div id="hashtags-list" class="token-list"></div>
+      </article>
+
+      <article class="sheet-section" aria-labelledby="tags-heading">
+        <div class="section-bar">
+          <div class="section-title-group">
+            <h3 id="tags-heading" class="section-title">Search tags</h3>
+            <span id="tags-meta" class="section-meta"></span>
+          </div>
+          <button id="copy-tags-btn" type="button" class="btn-copy">Copy</button>
+        </div>
+        <p id="tags-warning" class="warning-banner" hidden></p>
+        <div id="tags-list" class="token-list"></div>
+        <p id="tags-line" class="tags-line"></p>
+      </article>
+    </div>
+
+    <article class="sheet-section" aria-labelledby="thumbnail-heading">
+      <div class="section-bar">
+        <div class="section-title-group">
+          <h3 id="thumbnail-heading" class="section-title">Thumbnail frame</h3>
+          <span id="thumbnail-meta" class="section-meta"></span>
+        </div>
+        <div class="thumbnail-actions">
+          <button id="copy-overlay-btn" type="button" class="btn-copy">Copy overlay</button>
+          <button id="copy-concept-btn" type="button" class="btn-copy">Copy concept</button>
+        </div>
+      </div>
+      <p id="thumbnail-warning" class="warning-banner" hidden></p>
+      <div class="thumbnail-layout">
+        <div class="thumbnail-frame">
+          <p id="thumbnail-overlay" class="thumbnail-overlay-preview"></p>
+        </div>
+        <div class="thumbnail-details">
+          <p id="thumbnail-concept" class="thumbnail-concept"></p>
+        </div>
+      </div>
+    </article>
+  </div>
+</section>

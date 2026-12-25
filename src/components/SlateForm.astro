@@ -1,0 +1,93 @@
+---
+import { LANGUAGES, MAX_TOPIC_LENGTH, RELEASE_TYPES, TONES } from '../lib/schemas';
+
+interface Props {
+  studioKeyRequired: boolean;
+}
+
+const { studioKeyRequired } = Astro.props;
+---
+
+<section class="slate-panel" aria-labelledby="slate-heading">
+  <h2 id="slate-heading" class="panel-heading">The slate</h2>
+
+  <form id="slate-form" class="slate-form" novalidate>
+    <div class="field">
+      <div class="field-row-header">
+        <label class="field-label" for="topic">Topic or brief</label>
+        <span id="topic-counter" class="counter">0 / {MAX_TOPIC_LENGTH}</span>
+      </div>
+      <textarea
+        id="topic"
+        name="topic"
+        class="textarea-control"
+        rows="4"
+        required
+        aria-describedby="topic-help topic-error"
+        placeholder="Describe your song, short film, or trailer (scene, mood, story)..."
+      ></textarea>
+      <p id="topic-help" class="sr-only">Enter between 1 and 500 characters.</p>
+      <p id="topic-error" class="field-error" hidden></p>
+    </div>
+
+    <fieldset class="fieldset">
+      <legend class="fieldset-legend">Release type</legend>
+      <div class="segmented-group" role="radiogroup" aria-label="Release type">
+        {
+          RELEASE_TYPES.map((releaseType, index) => {
+            const id = `type-${releaseType.toLowerCase().replace(/\s+/g, '-')}`;
+            return (
+              <div class="segmented-option">
+                <input
+                  type="radio"
+                  id={id}
+                  name="type"
+                  value={releaseType}
+                  checked={index === 0}
+                />
+                <label for={id}>{releaseType}</label>
+              </div>
+            );
+          })
+        }
+      </div>
+    </fieldset>
+
+    <div class="select-pair">
+      <div class="field">
+        <label class="field-label" for="language">Language</label>
+        <select id="language" name="language" class="select-control">
+          {LANGUAGES.map((lang) => <option value={lang}>{lang}</option>)}
+        </select>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="tone">Tone</label>
+        <select id="tone" name="tone" class="select-control">
+          {TONES.map((tone) => <option value={tone}>{tone}</option>)}
+        </select>
+      </div>
+    </div>
+
+    <div id="studio-key-group" class="field" hidden={!studioKeyRequired}>
+      <label class="field-label" for="studio-key">Studio key</label>
+      <input
+        id="studio-key"
+        name="studioKey"
+        type="password"
+        class="input-control"
+        autocomplete="off"
+        placeholder="Enter studio access key"
+      />
+    </div>
+
+    <p class="privacy-notice">
+      Free-tier AI may retain or use what you type here. Do not paste unreleased material or private keys.
+    </p>
+
+    <div class="slate-actions">
+      <button id="generate-btn" type="submit" class="btn-action">Generate package</button>
+      <span class="shortcut-hint">Ctrl+Enter</span>
+    </div>
+  </form>
+</section>

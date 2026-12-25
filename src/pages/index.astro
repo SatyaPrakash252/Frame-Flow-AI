@@ -1,15 +1,61 @@
 ---
+import '@fontsource-variable/anybody';
+import '@fontsource-variable/hanken-grotesk';
+import '@fontsource/noto-sans-devanagari/400.css';
+import '@fontsource/noto-sans-devanagari/600.css';
+import '@fontsource/noto-sans-oriya/400.css';
+import '@fontsource/noto-sans-oriya/600.css';
+import '../styles/tokens.css';
+import '../styles/app.css';
+
+import ContactSheet from '../components/ContactSheet.astro';
+import HistoryDrawer from '../components/HistoryDrawer.astro';
+import SlateForm from '../components/SlateForm.astro';
+import { isStudioKeyConfigured } from '../lib/auth';
+
+const studioKeyRequired = isStudioKeyConfigured();
 ---
+
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>FrameFlow AI</title>
+    <title>FrameFlow AI — Cutting Room</title>
+    <meta
+      name="description"
+      content="Turn a song, short film, or trailer brief into a YouTube Studio release package."
+    />
   </head>
   <body>
-    <main>
-      <h1>FrameFlow AI</h1>
+    <header class="topbar">
+      <div class="brand">
+        <h1 class="brand-title">FrameFlow AI</h1>
+        <p class="brand-note">YouTube release slate &amp; contact sheet</p>
+      </div>
+      <div class="topbar-controls">
+        <button
+          id="history-toggle-btn"
+          type="button"
+          class="btn-quiet"
+          aria-expanded="false"
+          aria-controls="history-drawer"
+        >
+          History (0)
+        </button>
+        <button id="theme-toggle-btn" type="button" class="btn-quiet" aria-pressed="false">
+          Dark
+        </button>
+      </div>
+    </header>
+
+    <main class="cutting-room">
+      <SlateForm studioKeyRequired={studioKeyRequired} />
+      <ContactSheet />
     </main>
+
+    <HistoryDrawer />
+
+    <script src="../scripts/app.ts"></script>
   </body>
 </html>
