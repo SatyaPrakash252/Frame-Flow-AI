@@ -30,8 +30,15 @@ const IGNORED_CONNECTORS = new Set([
   'par',
 ]);
 
-function stripEdgePunctuation(token: string): string {
-  return token.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+function normalizeTitleToken(token: string): string {
+  // Normalize to NFC and preserve combining marks (\p{M}) so Indic matras and nasal signs stay intact.
+  return token
+    .normalize('NFC')
+    .replace(/^[^\p{L}\p{N}\p{M}]+|[^\p{L}\p{N}\p{M}]+$/gu, '');
+}
+
+function baseCharacterCount(normalizedWord: string): number {
+  return normalizedWord.replace(/\p{M}+/gu, '').length;
 }
 
 function countCaseLetters(text: string): { upper: number; lower: number } {
@@ -58,7 +65,7 @@ export function checkTitle(rawTitle: string): TitleCheckResult {
   const overLimit100 = length > MAX_TITLE_HARD_LENGTH;
   const hasAngleBrackets = /[<>]/.test(title);
 
-  const tokens = title.split(/\s+/).map(stripEdgePunctuation).filter(Boolean);
+  const tokens = title.split(/\s+/).map(normalizeTitleToken).filter(Boolean);
   const shoutingCapsWords: string[] = [];
   const wordCounts = new Map<string, number>();
   const consecutiveDuplicates = new Set<string>();
@@ -77,13 +84,17 @@ export function checkTitle(rawTitle: string): TitleCheckResult {
       shoutingCapsWords.push(word);
     }
 
-    const lowerWord = word.toLowerCase();
+    const lowerWord = word.normalize('NFC').toLowerCase();
     if (lowerWord === prevWordLower && lowerWord.length > 0) {
       consecutiveDuplicates.add(lowerWord);
     }
     prevWordLower = lowerWord;
 
-    if (lowerWord.length >= 3 && !IGNORED_CONNECTORS.has(lowerWord)) {
+    if (
+      baseCharacterCount(lowerWord) >= 2 &&
+      lowerWord.length >= 3 &&
+      !IGNORED_CONNECTORS.has(lowerWord)
+    ) {
       wordCounts.set(lowerWord, (wordCounts.get(lowerWord) ?? 0) + 1);
     }
   }

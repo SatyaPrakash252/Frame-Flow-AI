@@ -78,6 +78,10 @@ const SYSTEM_INSTRUCTION = [
   '- Odia: natural, idiomatic Odia script (ଓଡ଼ିଆ) ONLY for titles, description, and overlayText (never fall back to English-only).',
   '- Write natively for each language instead of stiff word-for-word translation.',
   '- Preserve the exact meaning of every key noun, object, and scene detail from the brief, lyrics, and cover art. When an uncommon or domain noun has no clean translation, keep or transliterate that exact term by meaning — NEVER swap in an unrelated similar-sounding word or brand name.',
+  'Brief-grounding & anti-invention rules:',
+  '- Use only details present in the brief, grounding text, or cover art (only stated people, settings, objects, and events).',
+  '- Never add characters, events, accidents, deaths, or endings the brief does not state.',
+  '- When any story detail or outcome is missing or open-ended, write around what is given (atmosphere, scene, sound, open curiosity) rather than inventing plot facts.',
 ].join('\n');
 
 /** Selects the fastest supported thinking level for the target Gemini model family. */
@@ -154,6 +158,7 @@ function buildFullPrompt(input: SlateInput & Partial<GenerateRequest>, language:
   return [
     ...buildContextLines(input, language),
     languageScriptDirective(language),
+    'Use only details present in the brief (never invent extra characters, events, deaths, or endings; write around missing details).',
     'Generate the complete YouTube Studio metadata package as JSON matching the schema.',
   ].join('\n');
 }

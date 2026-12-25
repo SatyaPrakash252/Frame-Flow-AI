@@ -58,4 +58,18 @@ describe('checkTitle (deterministic, score-free)', () => {
     const adjacent = checkTitle('Go go into the rain');
     expect(adjacent.repeatedWords).toContain('go');
   });
+
+  it('preserves combining marks so single-letter Hindi and Odia words never falsely warn while real Hindi repeats still warn', () => {
+    const hindiDistinctSingleLetters = checkTitle('मैं इस सफ़र में और ख्वाबों में हूँ');
+    expect(hindiDistinctSingleLetters.repeatedWords).toEqual([]);
+    expect(hindiDistinctSingleLetters.issues).toEqual([]);
+
+    const odiaDistinctSingleLetters = checkTitle('ମୁଁ ମୋ ରାତିରେ ବର୍ଷା ଭିତରେ ଚାଲିଲି');
+    expect(odiaDistinctSingleLetters.repeatedWords).toEqual([]);
+    expect(odiaDistinctSingleLetters.issues).toEqual([]);
+
+    const hindiGenuineRepeat = checkTitle('बारिश की रात में बारिश की आवाज़');
+    expect(hindiGenuineRepeat.repeatedWords).toEqual(['बारिश']);
+    expect(hindiGenuineRepeat.issues).toContain('Repeated words (बारिश)');
+  });
 });

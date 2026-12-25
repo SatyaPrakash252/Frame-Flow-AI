@@ -409,4 +409,70 @@ describe('generatePackage', () => {
     expect(generateContent).toHaveBeenCalledTimes(2);
     expect(res.primary.titles[0].text).toContain('मानसून');
   });
+
+  it('constrains prompts against inventing unstated deaths, characters, events, or endings', async () => {
+    const briefWithoutDeath: SlateInput = {
+      topic: 'Midnight harbour ferry ballad after monsoon, lantern on wet pier',
+      type: 'Song',
+      language: 'English',
+      tone: 'Emotional',
+    };
+
+    const faithfulPayload = makeValidJsonPayload({
+      titles: [
+        { hook: 'Curiosity', text: 'What Glows on the Wet Pier After Monsoon?' },
+        { hook: 'Story', text: 'Midnight Harbour Ferry — Lantern on the Pier' },
+        { hook: 'Contrast', text: 'Still Water, Steady Lantern: A Harbour Ballad' },
+        { hook: 'Direct', text: 'Midnight Harbour Ferry Ballad (Original Song)' },
+        { hook: 'Question', text: 'Where Does the Midnight Ferry Drift Tonight?' },
+      ],
+      description: [
+        'Midnight Harbour Ferry drifts across wet pier boards after monsoon rain, anchored by a single',
+        'amber lantern and unhurried acoustic chords. Built around the quiet harbour mood described in',
+        'the brief, this emotional song pairs soft water reflections, steady rhythm, and open-ended late',
+        'night atmosphere without rushing toward a fixed conclusion. Listen with headphones for subtle',
+        'ambient pier rain, warm tape harmonics, and nocturnal harbour textures crafted for quiet night',
+        'listening, study sessions, and monsoon evenings beside the water with sparse instrumentation and',
+        'restrained vocal phrasing throughout every verse and bridge for listeners seeking calm night',
+        'air and steady lantern glow across the calm bay.',
+      ].join(' '),
+      thumbnail: {
+        concept: 'Wet wooden pier reflecting a single warm lantern beside calm harbour water.',
+        overlayText: 'LANTERN ON WET PIER',
+      },
+    });
+
+    const hallucinatedDeathPayload = makeValidJsonPayload({
+      description: Array.from({ length: 85 }, (_, i) =>
+        i === 0 ? 'After' : i === 1 ? 'her' : i === 2 ? 'tragic' : i === 3 ? 'death' : i === 4 ? 'ending' : `word${i}`
+      ).join(' '),
+    });
+
+    const generateContent = vi.fn().mockImplementation(async (params) => {
+      const sys = String(params.config.systemInstruction ?? '');
+      const hasAntiInventionRules =
+        /use only details present|use only people/i.test(sys) &&
+        /never add characters, events, accidents, deaths, or endings/i.test(sys) &&
+        /write around/i.test(sys) &&
+        /80 to 150 words/i.test(sys);
+      return makeResponse(hasAntiInventionRules ? faithfulPayload : hallucinatedDeathPayload);
+    });
+
+    const res = await generatePackage(briefWithoutDeath, {
+      env: { GEMINI_API_KEY: FAKE_GEMINI_KEY },
+      client: { generateContent },
+    });
+
+    const combinedText = [
+      ...res.primary.titles.map((t) => t.text),
+      res.primary.description,
+      res.primary.thumbnail.concept,
+      res.primary.thumbnail.overlayText,
+    ].join(' ');
+
+    expect(combinedText).not.toMatch(/\b(death|die|dies|died|dead|killed|funeral|ending|spoiler)\b/i);
+    expect(res.primary.description.split(/\s+/).length).toBeGreaterThanOrEqual(80);
+    expect(res.primary.description.split(/\s+/).length).toBeLessThanOrEqual(150);
+    expect(res.primary.titles).toHaveLength(5);
+  });
 });

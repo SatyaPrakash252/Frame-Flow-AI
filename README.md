@@ -139,6 +139,14 @@ Add `GEMINI_API_KEY` (and optionally `YOUTUBE_API_KEY`) to `.env`, then run:
 npm run dev        # Start local Astro dev server at http://localhost:4321
 npm run verify     # Astro diagnostics + TypeScript strict check + Vitest unit suite
 npm run build      # Production SSR build via @astrojs/vercel
+```
+
+### End-to-End Tests (Playwright)
+
+Install Playwright's Chromium binary once before running the browser suite:
+
+```bash
+npx playwright install chromium
 npm run test:e2e   # Builds E2E=1 @astrojs/node server & runs Playwright Chromium tests
 ```
 
@@ -153,8 +161,18 @@ npm run test:e2e   # Builds E2E=1 @astrojs/node server & runs Playwright Chromiu
 | `YOUTUBE_API_KEY` | No | — | Enables **YouTube market** tab (`YouTube Data API v3`) |
 | `STUDIO_KEY` | No | — | Optional shared studio passphrase checked in constant time |
 
+### Model Choice
+
+`gemini-3.5-flash-lite` is the default for **cost and latency on the free tier**: paired with `ThinkingLevel.MINIMAL`, it keeps structured JSON generation fast enough that both single-language calls, a possible corrective retry, and sequential side-by-side bilingual generation reliably finish within the `45`-second serverless deadline without burning free-tier rate limits. On a paid or higher-quota tier, overriding `GEMINI_MODEL` (for example to a newer `flash` or `pro` model) enables higher-capacity reasoning (`resolveThinkingLevel` switches `3.7+` models to `ThinkingLevel.LOW`) and richer stylistic nuance across Hindi, Hinglish, and Odia copy, at the trade-off of higher per-request latency and token cost.
+
 > [!IMPORTANT]
 > Never expose keys with `PUBLIC_` prefixes or commit `.env`. On Google Cloud, keep `YOUTUBE_API_KEY` free of HTTP-referrer restrictions when called from Vercel server functions (API restriction to **YouTube Data API v3** is recommended).
+
+---
+
+## Rate limiting
+
+Both provider API routes ([`/api/generate`](src/pages/api/generate.ts) and [`/api/market`](src/pages/api/market.ts)) are public and work signed out when `STUDIO_KEY` is unset. Because serverless function memory does not provide shared cross-instance state, an in-app counter would not stop quota exhaustion. **Vercel Firewall rate limiting must be enabled on the `/api/*` routes in production**—with a recommended rule such as **10 requests per minute per IP** returning HTTP `429`—to protect your Gemini and YouTube API quotas (optionally paired with `STUDIO_KEY` for studio-only deployments).
 
 ---
 
@@ -165,7 +183,7 @@ npm run test:e2e   # Builds E2E=1 @astrojs/node server & runs Playwright Chromiu
 
 1. Push to GitHub and import [`SatyaPrakash252/Frame-Flow-AI`](https://github.com/SatyaPrakash252/Frame-Flow-AI) on [vercel.com/new](https://vercel.com/new).
 2. Add `GEMINI_API_KEY` (and optionally `YOUTUBE_API_KEY` / `STUDIO_KEY`) as **Sensitive** environment variables in **Project Settings -> Environment Variables**.
-3. Configure a **Vercel Firewall** rate-limit rule on `/api/*` (for example, `10` requests per minute per IP) to protect daily quotas when sharing publicly.
+3. Enable the **Vercel Firewall** rule described in [Rate limiting](#rate-limiting) (`10` requests per minute per IP on `/api/*`) before sharing the production URL publicly.
 4. Confirm security headers and live legal disclosures at [`/privacy-terms`](https://frame-flow-ai-umber.vercel.app/privacy-terms).
 
 ---
