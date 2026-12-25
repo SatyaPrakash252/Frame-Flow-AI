@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { PHASE2_MAX_BODY_BYTES, readJsonBodyWithLimit, verifyStudioKey } from '../../lib/auth';
+import { ensureServerEnv } from '../../lib/env';
 import { AppError, jsonErrorResponse } from '../../lib/errors';
 import { generatePackage } from '../../lib/gemini';
 import { GenerateRequestSchema } from '../../lib/schemas';
@@ -14,7 +15,7 @@ export async function handleGeneratePost(
   request: Request,
   deps: GenerateHandlerDeps = {}
 ): Promise<Response> {
-  const env = deps.env ?? process.env;
+  const env = ensureServerEnv(deps.env);
 
   if (!verifyStudioKey(request.headers.get('x-studio-key'), env.STUDIO_KEY)) {
     return jsonErrorResponse(

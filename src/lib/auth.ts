@@ -1,4 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
+import { ensureServerEnv } from './env';
 import { AppError } from './errors';
 
 export const DEFAULT_MAX_BODY_BYTES = 32 * 1024;
@@ -25,8 +26,8 @@ export function verifyStudioKey(
 }
 
 /** Checks whether the server currently requires a Studio access key. */
-export function isStudioKeyConfigured(env: Record<string, string | undefined> = process.env): boolean {
-  return Boolean(env.STUDIO_KEY?.trim());
+export function isStudioKeyConfigured(env?: Record<string, string | undefined>): boolean {
+  return Boolean(ensureServerEnv(env).STUDIO_KEY?.trim());
 }
 
 /**

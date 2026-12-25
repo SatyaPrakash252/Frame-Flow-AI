@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { isStudioKeyConfigured, verifyStudioKey } from '../../lib/auth';
+import { ensureServerEnv } from '../../lib/env';
 import { AppError, jsonErrorResponse } from '../../lib/errors';
 import { MarketQuerySchema } from '../../lib/schemas';
 import {
@@ -20,7 +21,7 @@ export async function handleMarketGet(
   request: Request,
   deps: MarketHandlerDeps = {}
 ): Promise<Response> {
-  const env = deps.env ?? process.env;
+  const env = ensureServerEnv(deps.env);
 
   if (!verifyStudioKey(request.headers.get('x-studio-key'), env.STUDIO_KEY)) {
     return jsonErrorResponse(

@@ -7,6 +7,7 @@ import {
   type GenerateContentResponse,
 } from '@google/genai';
 import { z } from 'zod';
+import { ensureServerEnv } from './env';
 import { AppError } from './errors';
 import {
   findConstraintIssues,
@@ -434,7 +435,7 @@ export async function generatePackage(
   input: SlateInput | GenerateRequest,
   options: GeneratePackageOptions = {}
 ): Promise<GenerateResponse> {
-  const env = options.env ?? process.env;
+  const env = ensureServerEnv(options.env);
   const apiKey = env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
     throw new AppError(

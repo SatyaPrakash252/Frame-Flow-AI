@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ensureServerEnv } from './env';
 import { AppError } from './errors';
 import {
   MarketQuerySchema,
@@ -86,9 +87,9 @@ const YouTubeErrorReasonSchema = z.object({
 
 /** Checks whether YOUTUBE_API_KEY is present in the server environment. */
 export function isYouTubeConfigured(
-  env: Record<string, string | undefined> = process.env
+  env?: Record<string, string | undefined>
 ): boolean {
-  return Boolean(env.YOUTUBE_API_KEY?.trim());
+  return Boolean(ensureServerEnv(env).YOUTUBE_API_KEY?.trim());
 }
 
 /** Normalizes a search query into a consistent 6-hour cache key. */
@@ -195,7 +196,7 @@ export async function fetchYouTubeMarket(
   rawQuery: string,
   options: FetchMarketOptions = {}
 ): Promise<MarketResponse> {
-  const env = options.env ?? process.env;
+  const env = ensureServerEnv(options.env);
   const apiKey = env.YOUTUBE_API_KEY?.trim();
   if (!apiKey) {
     throw new AppError(
