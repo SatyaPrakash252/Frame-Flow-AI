@@ -94,14 +94,14 @@ export const CoverArtSchema = z
     const bytes = decodeBase64Bytes(val.data);
     if (!bytes || bytes.byteLength === 0) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         message: 'Cover art must be valid base64 image data.',
       });
       return;
     }
     if (bytes.byteLength >= MAX_COVER_ART_BYTES) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         message: 'Cover art must be under 1 MB.',
       });
       return;
@@ -109,7 +109,7 @@ export const CoverArtSchema = z
     const detected = detectImageMagicMime(bytes);
     if (!detected || detected !== val.mimeType) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         message: 'Cover art bytes do not match a valid JPEG, PNG, or WebP image.',
       });
     }
@@ -233,21 +233,21 @@ export const GenerateRequestSchema = SlateInputSchema.extend({
 }).superRefine((val, ctx) => {
   if (val.secondLanguage && val.secondLanguage === val.language) {
     ctx.addIssue({
-      code: z.ZodIssueCode.custom,
+      code: 'custom',
       message: 'Choose a second language different from the primary language.',
     });
   }
   if (val.mode === 'regenerate_section') {
     if (!val.section) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         message: 'Choose which section to regenerate.',
       });
     }
     const targetPkg = val.target === 'secondary' ? val.secondaryCurrentPackage : val.currentPackage;
     if (!targetPkg) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         message: 'Generate a package before regenerating a single section.',
       });
     }
@@ -255,21 +255,21 @@ export const GenerateRequestSchema = SlateInputSchema.extend({
   if (val.mode === 'refine') {
     if (!val.refineInstruction || val.refineInstruction.trim().length === 0) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         message: 'Enter a short refinement instruction.',
       });
     }
     const targetPkg = val.target === 'secondary' ? val.secondaryCurrentPackage : val.currentPackage;
     if (!targetPkg) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         message: 'Generate a package before refining it.',
       });
     }
   }
   if (val.target === 'secondary' && !val.secondLanguage) {
     ctx.addIssue({
-      code: z.ZodIssueCode.custom,
+      code: 'custom',
       message: 'Select a second language when updating the secondary package.',
     });
   }
